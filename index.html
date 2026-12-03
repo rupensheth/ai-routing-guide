@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Routing Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F6F7F9; --panel:#FFFFFF; --ink:#171A21; --ink-soft:#4B5160; --hairline:#E2E5EB;
+    --accent:#2743F0;
+    --c-openai:#10A37F; --c-anthropic:#C15F3C; --c-google:#4285F4; --c-meta:#A21CAF; --c-other:#6B7280;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.45;padding:28px 20px 60px}
+  .wrap{max-width:1180px;margin:0 auto}
+  .wrap.wide{max-width:1320px}
+
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-bottom:8px}
+  h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(26px,4vw,40px);letter-spacing:-0.02em}
+  h1 .route{color:var(--accent)}
+  .sub{font-size:14px;color:var(--ink-soft);margin:2px 0 0;max-width:62ch}
+  .meta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);margin-left:auto;text-align:right}
+  .meta strong{color:var(--ink)}
+  .controls{display:flex;gap:10px;align-items:center;margin:14px 0 22px;flex-wrap:wrap}
+
+  /* column header — column count follows PROVIDERS (set as --ncols in render) */
+  .grid{display:grid;grid-template-columns:220px repeat(var(--ncols,4),minmax(0,1fr));gap:10px}
+  .colhead{position:sticky;top:0;z-index:5;background:var(--paper);padding:10px 4px 8px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:7px;border-bottom:2px solid var(--ink)}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+
+  /* section headers */
+  .section{grid-column:1/-1;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);padding:18px 2px 4px;border-bottom:1px solid var(--hairline)}
+  .section.first{padding-top:6px}
+
+  /* use-case cell with routing spine */
+  .uc{position:relative;padding:14px 14px 14px 26px;background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius)}
+  .uc::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:2px;background:var(--hairline)}
+  .uc::after{content:"";position:absolute;left:8px;top:20px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);box-shadow:0 0 0 2px var(--accent)}
+  .uc .tag{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);display:inline-block;margin-bottom:4px}
+  .uc h2{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;margin-bottom:4px}
+  .uc p{font-size:12px;color:var(--ink-soft)}
+  .uc .note{margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.4;color:var(--ink-soft)}
+
+  .cell{background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);padding:12px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px}
+  .chip{font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:500;border:1px solid var(--hairline);border-radius:7px;padding:5px 9px;background:var(--paper);display:inline-flex;align-items:center;gap:6px}
+  a.chip{text-decoration:none;color:inherit;cursor:pointer}
+  a.chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip i{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+  .chip .vd{font-size:10px;color:var(--ink-soft);font-weight:400}
+  .tg{font-style:normal;font-size:8.5px;font-weight:600;letter-spacing:.05em;border-radius:4px;padding:1px 4px;flex:0 0 auto;line-height:1.3}
+  .tg.ow{color:#0E7A4E;background:#E3F4EB;border:1px solid #BCE3CE}
+  .tg.cn{color:#A32626;background:#FBEAEA;border:1px solid #F0C9C9}
+  .legend{display:inline-flex;flex-wrap:wrap;gap:14px;align-items:center;margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-soft)}
+  .legend .tg{margin-right:4px}
+  .cell.empty{align-items:center;justify-content:center;color:var(--hairline);font-size:18px}
+
+  /* sources */
+  details{margin-top:34px;background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);padding:16px 18px}
+  summary{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;cursor:pointer}
+  .srcs{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
+  .src{font-size:12.5px;padding:8px 10px;border:1px solid var(--hairline);border-radius:8px;background:var(--paper)}
+  .src a{color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:11px;text-decoration:none;font-weight:600}
+  .src a:hover{text-decoration:underline}
+  .src span{display:block;color:var(--ink-soft);margin-top:2px}
+  .src .rows{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-top:4px}
+  footer{margin-top:22px;font-size:11px;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace}
+
+  /* tabs */
+  .tabs{display:flex;gap:4px;margin:10px 0 0;border-bottom:1px solid var(--hairline)}
+  .tab{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;color:var(--ink-soft);background:none;border:0;border-bottom:3px solid transparent;padding:10px 16px 9px;margin-bottom:-1px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .tab:hover{color:var(--ink)}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+  .tab:focus-visible,.fbtn:focus-visible,.trow:focus-visible,.bstat:focus-visible,#tq:focus-visible,#tsort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .panel[hidden]{display:none}
+
+  /* tools tab */
+  :root{--b-eg:#0E7A4E;--b-eg-bg:#E3F4EB;--b-ir:#2743F0;--b-ir-bg:#E8ECFE;--b-em:#8A5A00;--b-em-bg:#FFF1D0;--b-wa:#4B5160;--b-wa-bg:#ECEEF2}
+  .tnote{margin:16px 0 14px;padding:12px 14px;background:var(--panel);border:1px solid var(--hairline);border-left:4px solid var(--accent);border-radius:var(--radius);font-size:12.5px;color:var(--ink-soft)}
+  .tnote strong{color:var(--ink)}
+  .tnote a,.tfoot a{color:var(--accent);text-decoration:none;font-weight:600}
+  .tnote a:hover,.tfoot a:hover{text-decoration:underline}
+  .bstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .bstat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);padding:10px 12px;cursor:pointer;font:inherit;color:inherit;border-top:3px solid var(--bc)}
+  .bstat[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bc)}
+  .bstat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:24px;line-height:1.1}
+  .bstat span{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--bc)}
+  .bstat small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:11px;color:var(--ink-soft);line-height:1.3}
+  .news{background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);padding:12px 14px;margin:0 0 12px}
+  .news h3{font-family:'Space Grotesk',sans-serif;font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+  .news h3 small{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:400;color:var(--ink-soft)}
+  .news h3 a{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;color:var(--accent);text-decoration:none}
+  .news h3 a:hover{text-decoration:underline}
+  .nitem{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--hairline);font-size:12.5px}
+  .ntype{font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);padding-top:2px}
+  .nitem b{font-weight:600}
+  .nitem b a{color:inherit;text-decoration:none}.nitem b a:hover{color:var(--accent);text-decoration:underline}
+  .nitem .nt{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-left:6px}
+  .nitem p{color:var(--ink-soft);font-size:12px;margin-top:2px}
+  .ro{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px}
+  .ro .chip{font-size:11px;padding:3px 8px}
+  .ro .mode{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--ink-soft);margin-right:2px}
+  .movers{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:0 0 14px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft)}
+  .movers .up{color:#0E7A4E;font-weight:600}.movers .dn{color:#A32626;font-weight:600}
+  .tbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .fbtn{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;background:var(--panel);color:var(--ink);border:1px solid var(--hairline);border-radius:999px;padding:5px 11px;cursor:pointer}
+  .fbtn:hover{border-color:var(--accent)}
+  .fbtn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .fbtn i{font-style:normal;opacity:.6;margin-left:5px}
+  #tq,#tsort{font:inherit;font-size:12.5px;border:1px solid var(--hairline);border-radius:8px;padding:6px 10px;background:var(--panel);color:var(--ink)}
+  #tq{min-width:190px}
+  .tchk{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);cursor:pointer}
+  .tspacer{margin-left:auto;display:inline-flex;gap:10px;align-items:center}
+  .tcount{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft)}
+
+  .thead,.trow{display:grid;grid-template-columns:62px minmax(0,2.3fr) 118px minmax(0,1.3fr) 78px 22px;gap:12px;align-items:center}
+  .thead{padding:0 14px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+  .titem{background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);margin-bottom:6px;overflow:hidden}
+  .titem.open{border-color:#C9CFDB}
+  .trow{padding:10px 14px;cursor:pointer;width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit}
+  .trow:hover{background:#FAFBFC}
+  .sc{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;line-height:1}
+  .scbar{display:block;height:4px;border-radius:2px;background:var(--hairline);margin-top:5px;overflow:hidden}
+  .scbar i{display:block;height:100%;background:var(--bc,var(--b-wa))}
+  .tn{font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px;min-width:0}
+  .tn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tn i{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--hairline)}
+  .ts{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.04em;border-radius:999px;padding:3px 9px;white-space:nowrap;color:var(--bc);background:var(--bbg)}
+  .b-eg{--bc:var(--b-eg);--bbg:var(--b-eg-bg)}.b-ir{--bc:var(--b-ir);--bbg:var(--b-ir-bg)}.b-em{--bc:var(--b-em);--bbg:var(--b-em-bg)}.b-wa{--bc:var(--b-wa);--bbg:var(--b-wa-bg)}
+  .ev{font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.35}
+  .ev small{display:block;color:var(--ink-soft);font-size:10px}
+  .ev .low{color:#8A5A00;font-weight:600}
+  .flg{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-soft)}
+  .flg.has{color:#8A5A00;font-weight:600}
+  .chev{width:8px;height:8px;border-right:2px solid var(--ink-soft);border-bottom:2px solid var(--ink-soft);transform:rotate(45deg);transition:transform .15s;justify-self:center;margin-top:-3px}
+  .titem.open .chev{transform:rotate(-135deg);margin-top:3px}
+  .tdetail{display:none;padding:4px 14px 16px 88px;border-top:1px solid var(--hairline);background:#FBFBFD}
+  .titem.open .tdetail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 28px}
+  .tdetail h4{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin:12px 0 6px}
+  .dim{display:grid;grid-template-columns:96px 1fr 34px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+  .dim .bar{height:6px;background:var(--hairline);border-radius:3px;overflow:hidden}
+  .dim .bar i{display:block;height:100%;background:var(--bc,var(--accent))}
+  .dim em{font-style:normal;font-family:'IBM Plex Mono',monospace;font-size:11px;text-align:right}
+  .dim.na{color:var(--ink-soft)}
+  .dim .pin{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle}
+  .fl{font-size:12px;margin:5px 0;padding-left:10px;border-left:3px solid #E8C26A}
+  .fl b{font-weight:600}.fl span{display:block;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:10.5px}
+  .none{font-size:12px;color:var(--ink-soft)}
+  .caveat{margin-top:8px;font-size:12px;background:#FFF7E0;border:1px solid #F1D98F;border-radius:8px;padding:7px 10px}
+  .facts{font-size:12px;color:var(--ink-soft);line-height:1.6}
+  .facts a{color:var(--accent);text-decoration:none;font-weight:600}.facts a:hover{text-decoration:underline}
+  .tempty{padding:28px;text-align:center;color:var(--ink-soft);background:var(--panel);border:1px dashed var(--hairline);border-radius:var(--radius)}
+  .howto ul{margin:10px 0 0 18px;font-size:12.5px;color:var(--ink-soft);display:grid;gap:7px}
+  .howto li b{color:var(--ink)}
+  .tfoot{margin-top:22px;font-size:11px;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace}
+
+  @media (max-width:900px){
+    .bstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .thead{display:none}
+    .trow{grid-template-columns:54px minmax(0,1fr) 22px;grid-template-areas:"sc tn chev" "sc st chev" "ev ev ev"}
+    .trow .c-sc{grid-area:sc}.trow .c-tn{grid-area:tn}.trow .c-st{grid-area:st}.trow .c-ev{grid-area:ev;display:flex;gap:12px;flex-wrap:wrap}.trow .c-fl{display:none}.trow .chev{grid-area:chev}
+    .tdetail{padding:4px 14px 16px}
+    .titem.open .tdetail{grid-template-columns:1fr}
+    .tspacer{margin-left:0}
+  }
+  @media (max-width:900px){
+    .grid{grid-template-columns:1fr;gap:8px}
+    .colhead{display:none}
+    .cell{border-left:4px solid var(--pc,var(--hairline))}
+    .cell::before{content:attr(data-label);width:100%;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+    .uc{margin-top:16px}
+    .legend{margin-left:0}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .chip{transition:border-color .15s}
+    .chip:hover{border-color:var(--accent)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <header>
+    <h1>Which AI for <span class="route">which job</span>?</h1>
+    <div class="meta">source-of-truth: live leaderboards<br>last refreshed: <strong id="stamp">seed data</strong></div>
+  </header>
+  <p class="sub">Best current models by use case, plus Bench ratings for AI developer tools.</p>
+
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+    <button class="tab" role="tab" id="tab-models" aria-selected="true" aria-controls="panel-models" data-tab="models">Models</button>
+    <button class="tab" role="tab" id="tab-tools" aria-selected="false" aria-controls="panel-tools" data-tab="tools" tabindex="-1">Tools</button>
+  </nav>
+
+  <section class="panel" id="panel-models" role="tabpanel" aria-labelledby="tab-models">
+    <div class="controls">
+      <span class="legend"><span><em class="tg ow">OW</em>open weights (self-hostable)</span><span><em class="tg cn">CN</em>Chinese origin</span></span>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <details id="sourcesBox">
+      <summary>Benchmark &amp; leaderboard sources (used on every refresh)</summary>
+      <div class="srcs" id="srcList"></div>
+    </details>
+
+    <footer>Refreshed weekly against the public leaderboards above. Up to 3 models per cell, ranked best-first; an empty cell means no credible offering.</footer>
+  </section>
+
+  <section class="panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" hidden>
+    <div id="toolsRoot"></div>
+  </section>
+</div>
+
+<script>
+// Provider columns. Promotion rule for moving a provider out of "other" lives in
+// README.md / daily-refresh-prompt.md. Adding a column = one entry here plus a
+// matching key on every SEED row; layout adapts to the column count.
+const PROVIDERS = [
+  {id:"openai",    label:"OpenAI",    color:"var(--c-openai)"},
+  {id:"anthropic", label:"Anthropic", color:"var(--c-anthropic)"},
+  {id:"google",    label:"Google",    color:"var(--c-google)"},
+  {id:"other",     label:"Other Providers", color:"var(--c-other)"}
+];
+
+// Row sections, in display order. Every SEED row carries one of these as `group`.
+const GROUPS = ["Core Text","Agentic","Data & Retrieval","Media","Cost & Deployment","Industry","Emerging"];
+
+// Model tags, derived by name-prefix match so refreshed data auto-tags.
+// OW = open weights (self-hostable); CN = Chinese origin. Orthogonal properties.
+// OW_EXCLUDE removes closed variants of otherwise-open families (e.g. Qwen *-Max / *-Plus
+// API models, MiniMax Hailuo video). Keep all three lists current as families change.
+const OW_PREFIXES = ["gpt-oss","Gemma","Kimi K3","DeepSeek","Qwen","GLM","FLUX","MiniMax","Harrier","PaddleOCR","MinerU","Muse Spark Open","Mistral Large 4","MiMo","Step 5 Preview","Hy4","Inkling 2"];
+const OW_EXCLUDE  = [/^Qwen.*[- ](Max|Plus)\b/, /^MiniMax H/];
+const CN_PREFIXES = ["Kimi","DeepSeek","Qwen","GLM","Seedance","Seed","Kling","MiniMax","Mureka","PaddleOCR","FireRed","Wan","HappyHorse","StepAudio","MinerU","Hy4","MiMo","Step 5"];
+function tagsFor(name, row){
+  const t = [];
+  if(OW_PREFIXES.some(p => name.startsWith(p)) && !OW_EXCLUDE.some(rx => rx.test(name))) t.push(["ow","OW"]);
+  if(CN_PREFIXES.some(p => name.startsWith(p))) t.push(["cn","CN"]);
+  return t;
+}
+
+// Vendor shown after chips in the "other" column (prefix → vendor). Skipped when the
+// model name already contains the vendor. Never guess: leave a family out if unverified.
+const VENDORS = [
+  ["Kimi","Moonshot"], ["Grok","xAI"], ["GLM","Z.ai"], ["Qwen","Alibaba"], ["Wan","Alibaba"],
+  ["MAI-","Microsoft"], ["Harrier","Microsoft"], ["Kling","Kuaishou"], ["Seed","ByteDance"],
+  ["Eleven","ElevenLabs"], ["StepAudio","StepFun"], ["Mureka","Kunlun"], ["ACE Music","ACE Studio"], ["voyage-","Voyage AI"],
+  ["PaddleOCR","Baidu"], ["MinerU","OpenDataLab"], ["Muse","Meta"], ["Inkling","Thinking Machines"],
+  ["Marble","World Labs"], ["Hy4","Tencent"], ["MAI ","Microsoft"], ["MiMo","Xiaomi"], ["Step 5","StepFun"]
+];
+function vendorFor(name){
+  let best = null;
+  for(const [prefix, v] of VENDORS){
+    if(name.startsWith(prefix) && (!best || prefix.length > best[0].length)) best = [prefix, v];
+  }
+  if(!best || name.toLowerCase().includes(best[1].toLowerCase())) return "";
+  return best[1];
+}
+
+// Official provider pages, matched by longest name-prefix so refreshed data
+// auto-links. Models with no verified official page fall back to a web search
+// link (never guess/fabricate provider URLs). Keep current as families change.
+const MODEL_LINKS = [
+  // OpenAI
+  ["GPT-5.6",                 "https://platform.openai.com/docs/models"],
+  ["GPT Image 2",             "https://platform.openai.com/docs/models"],
+  ["gpt-realtime",            "https://platform.openai.com/docs/guides/realtime"],
+  ["GPT Transcribe",          "https://platform.openai.com/docs/guides/speech-to-text"],
+  ["text-embedding-3",        "https://platform.openai.com/docs/guides/embeddings"],
+  ["gpt-oss",                 "https://openai.com/index/introducing-gpt-oss/"],
+  ["OpenAI Deep Research",    "https://openai.com/index/introducing-deep-research/"],
+  ["GPT-6 Astra",             "https://openai.com/index/gpt-6-astra/"],
+  // Anthropic
+  ["Claude Fable 5",          "https://www.anthropic.com/news/claude-fable-5-mythos-5"],
+  ["Claude Opus 5",           "https://www.anthropic.com/claude/opus"],
+  ["Claude Haiku 4.5",        "https://www.anthropic.com/news/claude-haiku-4-5"],
+  ["Claude Research",         "https://www.anthropic.com/news/research"],
+  ["Claude Mythos",           "https://www.anthropic.com/news/claude-fable-5-mythos-5"],
+  // Google
+  ["Gemini Deep Research Max","https://blog.google/innovation-and-ai/models-and-research/gemini-models/next-generation-gemini-deep-research/"],
+  ["Gemini 3.8 Flash Cyber",  "https://deepmind.google/models/gemini/cyber"],
+  ["Gemini Embedding 2",      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-embedding-2/"],
+  ["Gemini",                  "https://deepmind.google/models/gemini/"],
+  ["Nano Banana 2",           "https://blog.google/innovation-and-ai/technology/ai/nano-banana-2/"],
+  ["Veo",                     "https://deepmind.google/models/veo/"],
+  ["Lyria",                   "https://blog.google/innovation-and-ai/models-and-research/google-labs/lyria-3-5/"],
+  ["Gemma 4",                 "https://ai.google.dev/gemma/docs/core/model_card_4"],
+  ["Genie 3",                 "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/project-genie/"],
+  ["SIMA 2",                  "https://deepmind.google/blog/sima-2-an-agent-that-plays-reasons-and-learns-with-you-in-virtual-3d-worlds/"],
+  ["Google Document AI",      "https://cloud.google.com/document-ai"],
+  // Other providers
+  ["Grok",                    "https://x.ai/grok"],
+  ["Muse Spark",              "https://research.meta.ai/blog/introducing-muse-code-and-muse-spark-1-2"],
+  ["Kimi",                    "https://www.kimi.com"],
+  ["DeepSeek",                "https://api-docs.deepseek.com"],
+  ["GLM-OCR",                 "https://docs.z.ai/guides/vlm/glm-ocr"],
+  ["GLM",                     "https://docs.z.ai"],
+  ["Qwen",                    "https://huggingface.co/Qwen"],
+  ["Seedance",                "https://seed.bytedance.com/en/seedance"],
+  ["Seed 2.1",                "https://seed.bytedance.com/en/seed2_1"],
+  ["MiniMax",                 "https://www.minimax.io"],
+  ["ElevenLabs",              "https://elevenlabs.io/v3"],
+  ["Suno",                    "https://suno.com"],
+  ["Mureka",                  "https://www.mureka.ai"],
+  ["voyage-",                 "https://blog.voyageai.com/2026/06/29/voyage-context-4/"],
+  ["Voyage",                  "https://www.voyageai.com"],
+  ["MAI-Image-2.6",           "https://microsoft.ai/news/mai-image-2-6-launches-at-no-2-on-arena-ahead-of-google-meta-and-xai/"],
+  ["MAI-Image",               "https://microsoft.ai/news/"],
+  ["Harrier",                 "https://microsoft.ai/news/"],
+  ["PaddleOCR-VL-1.6",        "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6"],
+  ["MinerU2.5-Pro",           "https://huggingface.co/opendatalab/MinerU2.5-Pro-2605-1.2B"],
+  ["NVIDIA Cosmos",           "https://www.nvidia.com/en-us/ai/cosmos/"],
+  ["Marble",                  "https://www.worldlabs.ai"],
+  ["Perplexity Sonar",        "https://docs.perplexity.ai"],
+  ["Reve",                    "https://app.reve.com/model"],
+  ["Simba",                   "https://speechify.ai/blog/simba-3-2-streaming-model"],
+  ["CellCog",                 "https://cellcog.ai/benchmarks"],
+  ["Interfaze",               "https://interfaze.ai"]
+];
+function linkFor(name){
+  let best = null;
+  for(const [prefix, url] of MODEL_LINKS){
+    if(name.startsWith(prefix) && (!best || prefix.length > best[0].length)) best = [prefix, url];
+  }
+  return best ? best[1] : "https://www.google.com/search?q=" + encodeURIComponent(name + " AI model");
+}
+
+const SEED = {
+  updatedAt: 1796073102807,
+  // Each refresh updates the row data in place and stamps updatedAt with the
+  // current epoch milliseconds (shown as "last refreshed" in the header).
+  // Row fields: id, group (one of GROUPS), tag, label, desc, optional note (board +
+  // date for industry rows, or an editorial caveat), then one array per PROVIDERS id.
+  rows: [
+    {id:"chat",        group:"Core Text", tag:"Drafts / Q&A",   label:"Chat",         desc:"Everyday writing, summaries, general assistant work",
+      openai:["GPT-6.2 Astra","GPT-5.6 Terra"], anthropic:["Claude Opus 5.5","Claude Sonnet 5.5","Claude Fable 5.2"], google:["Gemini 4 Neon","Gemini 4 Argon","Gemini 3.8 Flash"], other:["Kimi K3.1 Pro","Muse Wonder","Qwen4-Max"]},
+    {id:"reasoning",   group:"Core Text", tag:"Math / Science", label:"Reasoning",    desc:"Hard multi-step problems, research-grade thinking",
+      openai:["GPT-6.2 Astra","GPT-6.2 Sol"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Neon","Gemini 4 Carbon","Gemini 4 Argon"], other:["Kimi K3.1 Pro","Muse Wonder","Qwen4-Max"]},
+    {id:"coding",      group:"Core Text", tag:"Code / Repos",   label:"Coding",       desc:"Code generation, reviews, repo-scale dev agents",
+      openai:["GPT-6.2 Astra (Codex)","GPT-6.2 Sol (Codex)"], anthropic:["Claude Fable 5.2","Claude Opus 5.5"], google:["Gemini 4 Neon","Gemini 4 Carbon","Gemini 3.8 Flash"], other:["Muse Wonder Full (Muse Code)","MAI Code 2.1","Kimi K3.1 Pro"]},
+    {id:"longcontext", group:"Core Text", tag:"1M+ Tokens",     label:"Long Context", desc:"Effective recall & reasoning across 1M-token inputs — codebases, books, contract piles",
+      openai:["GPT-6 Astra","GPT-5.6 Terra"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Argon","Gemini 3.8 Flash"], other:["Step 5 Preview","MiMo-V2.6-Pro","Kimi K3.1 Pro"]},
+    {id:"vision",      group:"Core Text", tag:"Images In",      label:"Vision",       desc:"Screenshots, charts, documents, OCR & visual QA",
+      openai:["GPT-6 Astra","GPT-6.1 Sol"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Argon","Gemini 3.8 Flash"], other:["Kimi K3.1 Pro","Muse Wonder","Inkling 2 Small"]},
+
+    {id:"agents",      group:"Agentic", tag:"Computer Use",   label:"Agents",       desc:"Autonomous tasks, tool use, browser & computer control (pair with Agents SDK / MCP / ADK)",
+      openai:["GPT-6 Astra","GPT-6.1 Sol"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Carbon","Gemini 4 Argon"], other:["Kimi K3.1 Pro","Qwen4-Max","Muse Wonder"]},
+    {id:"deepresearch",group:"Agentic", tag:"Agentic Search", label:"Deep Research", desc:"Long-horizon web research with cited reports",
+      openai:["OpenAI Deep Research"], anthropic:["Claude Research"], google:["Gemini Deep Research Max"], other:["CellCog Max","Atria Dawn Preview","Perplexity Sonar Deep Research"]},
+
+    {id:"embeddings",  group:"Data & Retrieval", tag:"RAG / Search",   label:"Embeddings & Rerank", desc:"Semantic search, retrieval & reranking for RAG pipelines",
+      openai:["text-embedding-3"], anthropic:[], google:["Gemini Embedding 2"], other:["Harrier","voyage-context-4","Qwen3-Embedding-8B"]},
+    {id:"docai",       group:"Data & Retrieval", tag:"OCR / Parsing",  label:"Document AI",  desc:"Scanned PDFs, forms, tables → structured extraction",
+      openai:["GPT-6.1 Terra","GPT-6 Astra"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Argon","Gemini 3.8 Flash","Google Document AI"], other:["PaddleOCR-VL-1.6","MinerU2.5-Pro","GLM-OCR"]},
+
+    {id:"imagegen",    group:"Media", tag:"Text / Image → Image", label:"Image Gen & Edit", desc:"Marketing visuals, product shots, instruction-based edits & inpainting",
+      openai:["GPT Image 2.6 Sunburst","GPT Image 2.6 Flare"], anthropic:[], google:["Nano Banana 2.1","Nano Banana Pro"], other:["MAI-Image-2.7","Kling Image 4.0","Grok Imagine Image 2.0"]},
+    {id:"videogen",    group:"Media", tag:"Text / Video → Video", label:"Video Gen & Edit", desc:"Short clips, ads, b-roll with sound & physics; instruction-based edits to existing clips",
+      openai:[], anthropic:[], google:["Gemini Omni 1.2 Flash"], other:["Utopai X","Hyperflow H3","Seedance 2.5"]},
+    {id:"voiceagents", group:"Media", tag:"Speech ↔ Speech", label:"Voice Agents", desc:"Real-time spoken conversation — phone, support & live voice agents",
+      openai:["GPT-Live-1","GPT-Realtime-1.5"], anthropic:[], google:["Gemini 3.1 Flash Live","Gemini 3.8 Live"], other:["Cartesia Managed Agents","ElevenLabs Agents","Grok Voice 3.0"]},
+    {id:"speech",      group:"Media", tag:"TTS / STT",       label:"Speech",       desc:"Text-to-speech voices, dubbing & transcription",
+      openai:["GPT Transcribe"], anthropic:[], google:["Gemini 3.8 Flash TTS","Gemini 3.5 Transcribe"], other:["Qwen-Audio-3.1-TTS-Plus","Eleven v4","StepAudio 3 TTS"]},
+    {id:"musicgen",    group:"Media", tag:"Text → Music",   label:"Music Gen",    desc:"Songs, soundtracks, jingles from text prompts",
+      openai:[], anthropic:[], google:["Lyria 3 Pro","Lyria 3.5"], other:["ACE Music v1","Suno V6","Mureka V9.5"]},
+
+    {id:"fastcheap",   group:"Cost & Deployment", tag:"High Volume",    label:"Fast + Cheap", desc:"Classification, extraction, chat at massive scale",
+      openai:["GPT-6 Luna"], anthropic:["Claude Haiku 5.5"], google:["Gemini 3.5 Flash-Lite"], other:["Muse Ember","DeepSeek V4.1 Flash","Inkling 2 Small"]},
+    {id:"openweights", group:"Cost & Deployment", tag:"Self-Hosted",    label:"Open Weights", desc:"Privacy, fine-tuning, on-prem & local deployment",
+      openai:["gpt-oss"], anthropic:[], google:["Gemma 4"], other:["Kimi K3.1 Pro","Hy4","DeepSeek V4.1 Flash"]},
+
+    {id:"finance",     group:"Industry", tag:"Markets / FP&A", label:"Finance",    desc:"Financial analysis, filings research, modeling & analyst workflows",
+      note:"Board: Vals Finance Agent v2.1 (Nov 19, 2026)",
+      openai:["GPT-6.1 Sol","GPT-6.2 Astra"], anthropic:["Claude Fable 5.2","Claude Opus 5.5","Claude Sonnet 5.5"], google:["Gemini 4 Neon","Gemini 4 Argon","Gemini 4 Carbon"], other:["Muse Wonder Full (Muse Code)","Inkling 2 Small","Qwen4-Max"]},
+    {id:"legal",       group:"Industry", tag:"Contracts / Law", label:"Legal",       desc:"Legal reasoning, case-law research, agentic legal work",
+      note:"Boards: Vals LegalBench (Oct 13, 2026) · Legal Research (Nov 19, 2026)",
+      openai:["GPT-6.1 Sol","GPT-6 Astra"], anthropic:["Claude Fable 5.2","Claude Opus 5"], google:["Gemini 3.1 Pro","Gemini 3.8 Flash"], other:["Muse Spark 1.3 Max","Grok 4.7","Kimi K3"]},
+    {id:"medical",     group:"Industry", tag:"Clinical / Health", label:"Medical",   desc:"Clinical documentation, medical Q&A, health guidance & error detection",
+      note:"Board: Stanford MedHELM v6.0 (Nov 23, 2026)",
+      openai:["GPT-6 Astra","GPT-6.1 Sol"], anthropic:["Claude Fable 5.2","Claude Opus 5"], google:["Gemini 3.1 Pro"], other:["Qwen3.8-Max","Kimi K3","Muse Spark 1.3"]},
+    {id:"security",    group:"Industry", tag:"Cyber / SecOps", label:"Security",     desc:"Vulnerability discovery, exploit analysis, SOC triage & defensive tooling",
+      note:"Board: Vals CyberBench v1.1 (Nov 19, 2026); restricted cyber models aren't publicly benchmarked",
+      openai:["GPT-6 Sol","GPT-6 Luna","GPT-6 Cyber (restricted)"], anthropic:["Claude Mythos 5.2 (trusted access)","Claude Haiku 5.5"], google:["Gemini 4 Argon","Gemini 3.8 Flash Cyber"], other:["Muse Wonder","Kimi K3","DeepSeek V4.1 Flash"]},
+
+    {id:"worldmodels", group:"Emerging", tag:"Interactive 3D", label:"World Models", desc:"Playable environments, physical-AI simulation & training",
+      note:"Editorial pick — no standard leaderboard yet",
+      openai:[], anthropic:[], google:["Genie 3","SIMA 2"], other:["NVIDIA Cosmos 3","Marble 1.1-Plus"]}
+  ],
+  // Each source lists the row ids it grounds (`rows`); the weekly refresh fetches only
+  // the sources mapped to each row. An empty `rows` array marks a meta-source.
+  sources: [
+    {name:"Artificial Analysis",  url:"https://artificialanalysis.ai",             rows:["chat","reasoning","vision","agents","fastcheap","openweights"], note:"Intelligence / speed / price index; its models data also carries MMMU-Pro, GDPval-AA and AA-LCR per model (read with tools/read_board.py key). Primary for Chat, Reasoning, Fast + Cheap, Open Weights"},
+    {name:"LLM-Stats",            url:"https://llm-stats.com",                     rows:["chat","reasoning","fastcheap"], note:"300+ models, hourly-updated benchmarks, pricing & throughput (many scores self-reported — cross-check)"},
+    {name:"LiveBench",            url:"https://livebench.ai",                      rows:["chat","reasoning","coding"], note:"Contamination-free eval; a LiveBench 2.0 edition (Oct 2026) is reported but unconfirmed — scores aren't comparable across editions"},
+    {name:"BFCL (Berkeley)",      url:"https://gorilla.cs.berkeley.edu/leaderboard.html", rows:["agents"], note:"Function/tool-calling reliability; Epoch rates it Flawed — use alongside MCP-Atlas"},
+    {name:"Scale Labs (SEAL)",    url:"https://labs.scale.com/leaderboard",        rows:["reasoning","coding","agents"], note:"Private, expert-graded evals; hard to game"},
+    {name:"OpenRouter Rankings",  url:"https://openrouter.ai/rankings",            rows:["coding","fastcheap","openweights"], note:"Revealed preference: real production token share by model"},
+    {name:"Epoch AI",             url:"https://epoch.ai/benchmarks",               rows:["reasoning"], note:"Independent benchmark tracking incl. FrontierMath"},
+    {name:"ARC Prize",            url:"https://arcprize.org/leaderboard",          rows:["reasoning"], note:"ARC-AGI fluid-reasoning leaderboard"},
+    {name:"Humanity's Last Exam", url:"https://lastexam.ai",                       rows:["reasoning"], note:"CAIS + Scale: 2,500 expert questions; Epoch rates it Flawed — secondary signal"},
+    {name:"AA Coding Agent Index", url:"https://artificialanalysis.ai/agents/coding-agents", rows:["coding"], note:"Equal-weight FrontierCode-AA 2.0 + Terminal-Bench 4.1 + SWE-Atlas QnA; primary Coding source"},
+    {name:"Terminal-Bench",       url:"https://www.tbench.ai/leaderboard",         rows:["coding"], note:"TB 4.0 shipped Aug 28 2026 (66 tasks), 4.1 verifiers Nov 9; Epoch rates 4.0 Flawed — always cite the version"},
+    {name:"SWE-Bench Pro",        url:"https://labs.scale.com/leaderboard/swe_bench_pro_public", rows:["coding"], note:"Contamination-resistant SWE-bench successor (replaced Verified, which OpenAI dropped Feb 2026); Epoch rates it Flawed — secondary signal"},
+    {name:"AA Long Context Reasoning", url:"https://artificialanalysis.ai/evaluations/artificial-analysis-long-context-reasoning", rows:["longcontext"], note:"AA-LCR: reasoning over long multi-document inputs; primary Long Context source"},
+    {name:"Vals AI MMMU",         url:"https://www.vals.ai/benchmarks/mmmu",       rows:["vision"], note:"Independently run multimodal-understanding eval; primary Vision source"},
+    {name:"GDPval-AA",            url:"https://artificialanalysis.ai/evaluations/gdpval-aa", rows:["agents","chat"], note:"Agentic Elo on real-work tasks across 44 occupations"},
+    {name:"OSWorld (Steel.dev)",  url:"https://leaderboard.steel.dev/leaderboards/osworld/", rows:["agents"], note:"Reference computer-use-agent leaderboard; Epoch rates OSWorld 2.1 Flawed (Sep 2026)"},
+    {name:"MCP-Atlas",            url:"https://labs.scale.com/leaderboard/mcp_atlas", rows:["agents"], note:"Tool use against 36 real MCP servers / 307 tools; best current MCP-reliability signal"},
+    {name:"Remote Labor Index",   url:"https://www.remotelabor.ai",                rows:["agents"], note:"CAIS + Scale: 240 real freelance projects; economic-automation counterpart to GDPval"},
+    {name:"DeepResearch Bench",   url:"https://huggingface.co/spaces/muset-ai/DeepResearch-Bench-Leaderboard", rows:["deepresearch"], note:"Standard eval for deep-research agents; two boards (original + GPT-5.5-judged) — always cite which judge version"},
+    {name:"MTEB v2",              url:"https://huggingface.co/spaces/mteb/leaderboard", rows:["embeddings"], note:"Embedding-model benchmark (v2 scores not comparable to v1)"},
+    {name:"OCR Arena",            url:"https://www.ocrarena.ai",                   rows:["docai"], note:"Head-to-head Elo for OCR / document-parsing models; primary Document AI source"},
+    {name:"Real5-OmniDocBench",   url:"https://huggingface.co/datasets/PaddlePaddle/Real5-OmniDocBench", rows:["docai"], note:"Harder successor set now that OmniDocBench v1.x is saturated"},
+    {name:"AA Text-to-Image Arena", url:"https://artificialanalysis.ai/text-to-image/arena", rows:["imagegen"], note:"Text-to-image Elo arena; pair with AA Image Editing for the Image Gen & Edit row"},
+    {name:"AA Image Editing",     url:"https://artificialanalysis.ai/image/leaderboard/editing", rows:["imagegen"], note:"Instruction-based image-editing Elo"},
+    {name:"AA Video Arena",       url:"https://artificialanalysis.ai/video/arena", rows:["videogen"], note:"Text/image-to-video Elo, split by with/without audio"},
+    {name:"AA Video Editing",     url:"https://artificialanalysis.ai/video/leaderboard/video-editing", rows:["videogen"], note:"Instruction-based video-editing arena"},
+    {name:"AA Speech Agent Arena", url:"https://artificialanalysis.ai/speech-to-speech/arena", rows:["voiceagents"], note:"Speech-to-speech agent Elo (preference + task success); primary Voice Agents source"},
+    {name:"AA Text-to-Speech",    url:"https://artificialanalysis.ai/text-to-speech/leaderboard", rows:["speech"], note:"Pure TTS Elo"},
+    {name:"AA Speech-to-Text",    url:"https://artificialanalysis.ai/speech-to-text", rows:["speech"], note:"Transcription accuracy, speed & price"},
+    {name:"AA Music Leaderboards", url:"https://artificialanalysis.ai/music/leaderboard/instrumental", rows:["musicgen"], note:"Instrumental + vocals Elo arenas"},
+    {name:"Vals Finance Agent",   url:"https://www.vals.ai/benchmarks/fabv2-1",    rows:["finance"], note:"Agents on core financial-analyst tasks (v2.1); primary Finance source"},
+    {name:"Vals AI Legal Leaderboards", url:"https://www.vals.ai/benchmarks/legal_bench", rows:["legal"], note:"Lawyer-graded legal boards: LegalBench, Legal Research Bench"},
+    {name:"Stanford MedHELM",     url:"https://medhelm.org",                       rows:["medical"], note:"Real clinical scenarios (v6.0, updated Nov 23 2026); primary Medical source"},
+    {name:"HealthBench (llm-stats)", url:"https://llm-stats.com/benchmarks/healthbench", rows:["medical"], note:"Physician-graded health conversations; cross-check (Google absent — coverage gap, not a low score)"},
+    {name:"AA Capability Indices", url:"https://artificialanalysis.ai/models/capabilities", rows:["finance","legal","medical"], note:"Domain indices (legal, financial, clinical, engineering, economic, operational)"},
+    {name:"Vals CyberBench",      url:"https://www.vals.ai/benchmarks/cyber",      rows:["security"], note:"Agents craft PoCs for OSS-Fuzz vulnerabilities and patch them (v1.1); primary Security source"},
+    {name:"CyberGym",             url:"https://llm-stats.com/benchmarks/cybergym", rows:["security"], note:"1,507 real vulnerabilities across 188 projects (ICLR 2026); board is largely self-reported — cross-check only"},
+    {name:"Epoch Benchmark Reviews", url:"https://epoch.ai/data/benchmark-reviews-documentation/included-benchmarks", rows:[], note:"Meta-source: audits benchmark validity (Verified / Flawed) — check before trusting a board"}
+  ]
+};
+
+// Tools-tab data: Bench ratings. Generated by tools/build_bench_seed.py (--inject rewrites
+// everything between the markers). Separate from SEED so the models refresh never touches it.
+/*BENCH:START*/
+const BENCH = {"asOf":"2026-12-01","market":"AINE","dims":["UX / DX","Capability","Reliability","Value","Community","Enterprise","Autonomy","Integration"],"bandDesc":{"Emerging":"Promising signal, limited validation depth so far.","Watch":"Tracked but not formally evaluated. Revisit each quarter.","Enterprise-Grade":"Scores in the top tier with solid evidence behind it, and clears the enterprise-readiness bar (SSO, audit, compliance, admin controls).","In Review":"Active evaluation, substantial evidence accumulating."},"sigDesc":{"Assessed":"Full desk evaluation with evidence review","Tracked":"Monitored with periodic re-evaluation","Validated":"Hands-on enterprise validation completed"},"handsOnTested":0,"movers":{"gains":[{"id":"kilo-code","n":"Kilo Code","d":18.6},{"id":"factory","n":"Factory","d":14.6},{"id":"blitzy","n":"Blitzy","d":9.1},{"id":"codex","n":"Codex","d":7.4},{"id":"retool","n":"Retool","d":5.0}],"declines":[{"id":"rubrik-agent-cloud","n":"Rubrik Agent Cloud","d":-13.9},{"id":"jules","n":"Jules","d":-12.8},{"id":"cursor","n":"Cursor","d":-8.4},{"id":"composio","n":"Composio","d":-8.1},{"id":"continue","n":"Continue","d":-7.9}]},"flagVocab":[{"name":"No enterprise features","dim":"enterprise","type":"Conditional","cap":"all dimensions at 70"},{"name":"Stalled development","dim":"stability","type":"Temporary","cap":"all dimensions at 60"},{"name":"Unvalidated benchmarks","dim":"trust","type":"Conditional","cap":"Autonomy at 70"},{"name":"Pricing volatility","dim":"enterprise","type":"Temporary","cap":"Enterprise / Compliance at 60"},{"name":"Reliability complaints","dim":"trust","type":"Temporary","cap":"Autonomy at 60"},{"name":"Acquisition uncertainty","dim":"stability","type":"Temporary","cap":"Enterprise / Compliance at 60"},{"name":"No codebase indexing","dim":"capability","type":"Conditional","cap":"Capability at 55"},{"name":"No automation mode","dim":"capability","type":"Conditional","cap":"UX / DX at 60"},{"name":"Pricing opacity","dim":"enterprise","type":"Conditional","cap":"Enterprise / Compliance at 75"},{"name":"Funding concerns","dim":"stability","type":"Temporary","cap":"Enterprise / Compliance at 50"},{"name":"Critical security vuln","dim":"security","type":"Temporary","cap":"Enterprise / Compliance at 25"},{"name":"Severe negative sentiment","dim":"trust","type":"Temporary","cap":"(no cap)"}],"flagsAsOf":"2026-12-01","runsAsOf":"2026-12-01","news":[{"t":"movement","n":"Enterprise-Grade now needs enterprise readiness: 11 tools qualify","tool":null,"s":"","u":"https://ai-native.tools/docs/methodology/scoring-engine#step-7---status-band-and-display","i":3,"p":"2026-11-30"},{"t":"industry","n":"Google DeepMind ships Mass Spec Skills for Antigravity","tool":null,"s":"Google DeepMind released Mass Spec Skills, an add-on for the Antigravity agentic coding environment that helps scientists interpret tandem mass spectra and identify molecules.","u":"https://deepmind.google/blog/interpreting-mass-spectra-with-google-antigravity/","i":2,"p":"2026-11-30"},{"t":"industry","n":"Vercel adds audited zero data retention to AI Gateway","tool":null,"s":"Vercel introduced Audited ZDR on its AI Gateway, giving teams third-party-verified assurance that prompts and completions routed through the gateway aren't retained by upstream model…","u":"https://vercel.com/blog/introducing-audited-zdr-on-ai-gateway","i":2,"p":"2026-11-30"},{"t":"ecosystem","n":"Builder.io SDKs patch prototype pollution across all frameworks","tool":"Builder.io Publish","s":"A 40-package release sweep across Builder.io's React, Vue, Svelte, Solid, Qwik, Angular, Next.js and React Native SDKs blocks `__proto__`, `constructor` and `prototype` paths in edge…","u":"https://github.com/BuilderIO/builder/releases/tag/%40builder.io/utils%401.1.38","i":2,"p":"2026-11-30"},{"t":"ecosystem","n":"Claude Code adds MCP-served skills and a PreSkillShellCommand hook","tool":"Claude Code","s":"Claude Code v2.1.331–332 lets MCP servers expose skills (shown as `server:skill` in the `/` menu) and adds a `PreSkillShellCommand` hook that can block a skill's inline shell commands as…","u":"https://github.com/anthropics/claude-code/releases/tag/v2.1.332","i":2,"p":"2026-11-30"}],"briefing":{"title":"Weekly AI Intelligence Digest — 2026-W48","week":"2026-W48","url":"https://ai-native.tools/intelligence/briefings/2026-W48"},"items":[{"id":"claude-code","n":"Claude Code","cat":"Autonomous Agent","pub":"Anthropic","prov":"anthropic","sc":80,"cf":0.81,"band":"Enterprise-Grade","sig":"Validated","gr":"B","d":[80,80,80,68,75,90,80,85],"pin":[1,1,1,0,1,1,1,1],"fl":[3],"ev":"2026-11-24","url":"https://claude.com/product/claude-code","ro":{"m":"Single-vendor","r":["Claude Fable 5.2 (Anthropic)","Claude Opus (Anthropic)","Claude Sonnet 5.5 (Anthropic)","Claude Haiku 5.5 (Anthropic)"],"s":"https://code.claude.com/docs/en/model-config","c":"high","n":"Claude models only; model choice set per session or by org policy.","k":1}},{"id":"blitzy","n":"Blitzy","cat":"Autonomous Agent","pub":"Blitzy, Inc.","prov":null,"sc":76,"cf":0.69,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[60,58,null,80,null,85,78,95],"pin":[0,0,0,0,0,0,0,0],"fl":[7],"ev":"2026-11-30","url":"https://blitzy.com/","ro":{"m":"Multi-model","r":["Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)"],"s":"https://sdtimes.com/software-development/blitzy-launches-sandbox-offering-free-autonomous-software-development-for-enterprise-codebases","c":"medium","n":"Vendor-orchestrated across providers; no versions published.","k":0}},{"id":"coderabbit","n":"CodeRabbit","cat":"Workflow Tool","pub":"CodeRabbit","prov":null,"sc":76,"cf":0.73,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[80,80,75,85,null,80,60,74],"pin":[1,1,1,0,0,0,0,0],"fl":[4],"ev":"2026-10-05","url":"https://www.coderabbit.ai/","ro":{"m":"Unclear","r":[],"s":"https://www.coderabbit.ai/blog/coderabbit-ai-code-reviews-now-support-nvidia-nemotron","c":"low","n":"Not verified: vendor site could not be reached during research. A search result suggests a Claude, GPT and NVIDIA mix.","k":0}},{"id":"devin","n":"Devin Cloud","cat":"Autonomous Agent","pub":"Cognition AI","prov":null,"sc":76,"cf":0.76,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[75,80,85,65,70,80,75,75],"pin":[1,1,1,0,1,0,1,1],"fl":[2],"ev":"2026-11-24","url":"https://devin.ai/cloud","ro":{"m":"Own models","r":["SWE models (Cognition)","Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)"],"s":"https://devin.ai/cloud","c":"medium","n":"Routes across four providers; no versions named.","k":0}},{"id":"github-copilot","n":"GitHub Copilot","cat":"Coding Assistant","pub":"Microsoft","prov":null,"sc":76,"cf":0.74,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[78,79,84,84,72,60,70,77],"pin":[0,0,0,0,0,0,0,0],"fl":[3,2],"ev":"2026-10-14","url":"https://github.com/features/copilot","ro":{"m":"Multi-model","r":["Claude Fable 5.2 / Sonnet 5.5 (Anthropic)","GPT-6.2 Astra / Sol (OpenAI)","Gemini 4 Argon (Google)","Grok 4.7 (xAI)"],"s":"https://docs.github.com/en/copilot/reference/ai-models/supported-models","c":"high","n":"Also Kimi K3 and others; availability varies by plan.","k":1}},{"id":"devin-desktop","n":"Devin Desktop","cat":"Coding Assistant","pub":"Cognition AI","prov":null,"sc":74,"cf":0.74,"band":"Enterprise-Grade","sig":"Assessed","gr":"A","d":[70,75,77,85,75,80,56,75],"pin":[1,1,0,0,1,0,0,1],"fl":[2,4],"ev":"2026-11-24","url":"https://devin.ai/desktop","ro":{"m":"Own models","r":["SWE-2.1 (Cognition)","Claude Fable 5.2 (Anthropic)","GPT-5.6 Sol (OpenAI)","Gemini 4 Argon (Google)"],"s":"https://docs.devin.ai/desktop/chat/models","c":"high","n":"Cognition's own SWE models plus three outside providers.","k":1}},{"id":"devin-review","n":"Devin Review","cat":"Workflow Tool","pub":"Cognition AI","prov":null,"sc":72,"cf":0.66,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[68,73,null,70,75,75,77,79],"pin":[0,0,0,0,1,0,0,0],"fl":[8],"ev":"2026-11-11","url":"https://devin.ai/review","ro":{"m":"Unclear","r":[],"s":"https://docs.devin.ai/work-with-devin/devin-review","c":"low","n":"Docs name no model, only effort levels.","k":0}},{"id":"gemini-code-assist","n":"Gemini Code Assist","cat":"Coding Assistant","pub":"Google","prov":"google","sc":70,"cf":0.7,"band":"Enterprise-Grade","sig":"Tracked","gr":"B","d":[55,65,78,67,89,85,63,61],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-14","url":null,"ro":{"m":"Single-vendor","r":["Gemini 3.5 Flash (Google)","Gemini 3.1 Pro (Google, preview)"],"s":"https://docs.cloud.google.com/gemini/docs/codeassist/gemini-3","c":"medium","n":"Vendor page is undated; preview models need an admin opt-in.","k":0}},{"id":"mintlify","n":"Mintlify","cat":"Workflow Tool","pub":"Mintlify","prov":null,"sc":70,"cf":0.67,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[65,67,null,80,null,60,72,73],"pin":[0,0,0,0,0,0,0,0],"fl":[3],"ev":"2026-10-19","url":null,"ro":{"m":"Multi-model","r":["Claude (Anthropic)"],"s":"https://www.mintlify.com/docs/ai/bring-your-own-model.md","c":"medium","n":"Mintlify picks the default (Claude, per a Feb 2026 post); Enterprise can bring its own model.","k":0}},{"id":"arnica","n":"Arnie AI","cat":"Workflow Tool","pub":"Arnica","prov":null,"sc":69,"cf":0.64,"band":"Enterprise-Grade","sig":"Assessed","gr":"B","d":[71,74,null,45,null,80,70,76],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-11-30","url":"https://www.arnica.io/solutions/arnie-ai","ro":{"m":"Unclear","r":["Claude (Anthropic)"],"s":"https://docs.arnica.io/arnica-documentation/getting-started/artificial-intelligence/anthropic","c":"low","n":"Docs show an Anthropic integration; the Arnie page names no models.","k":0}},{"id":"retool","n":"Retool","cat":"App Builder","pub":"Retool","prov":null,"sc":68,"cf":0.69,"band":"In Review","sig":"Tracked","gr":"B","d":[55,56,null,80,null,70,70,77],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-19","url":null,"ro":{"m":"Multi-model","r":["Claude Opus 5.5 / Sonnet 5.5 (Anthropic)","GPT (OpenAI)","Gemini (Google, bring your own key)","Retool Mini / Power (Retool)"],"s":"https://docs.retool.com/data-sources/reference/ai-models","c":"high","n":"OpenAI and Anthropic via Retool-managed keys; others need your own key.","k":1}},{"id":"transform","n":"Transform","cat":"Autonomous Agent","pub":"Amazon Web Services","prov":null,"sc":68,"cf":0.69,"band":"Enterprise-Grade","sig":"Tracked","gr":"B","d":[53,70,null,85,null,85,50,65],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-26","url":null,"ro":{"m":"Unclear","r":[],"s":"https://aws.amazon.com/transform/faq/","c":"low","n":"AWS says it uses LLMs but publishes no model names.","k":0}},{"id":"cosine-genie","n":"Cosine Genie","cat":"Autonomous Agent","pub":"Cosine","prov":null,"sc":67,"cf":0.65,"band":"In Review","sig":"Tracked","gr":"B","d":[79,73,null,50,null,50,70,77],"pin":[0,0,0,0,0,0,0,0],"fl":[2,9],"ev":"2026-10-05","url":"https://www.ycombinator.com/companies/cosine","ro":{"m":"Own models","r":["Cosine's own models","Claude (Anthropic)","GPT (OpenAI)","Kimi K3 (Moonshot)"],"s":"https://cosine.sh/docs/models","c":"medium","n":"Docs list models under 'Cosine', not Genie by name.","k":0}},{"id":"kilo-code","n":"Kilo Code","cat":"Autonomous Agent","pub":"Kilo","prov":null,"sc":67,"cf":0.83,"band":"In Review","sig":"Tracked","gr":"B","d":[71,74,50,77,65,60,62,73],"pin":[0,0,0,0,0,0,0,0],"fl":[2,5],"ev":"2026-10-14","url":null,"ro":{"m":"Multi-model","r":["Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)","Grok (xAI)"],"s":"https://kilo.ai/docs/gateway/models-and-providers","c":"medium","n":"Hundreds of models through its gateway, or bring your own key.","k":0}},{"id":"snowflake-coco","n":"Snowflake CoCo","cat":"Coding Assistant","pub":"Snowflake","prov":null,"sc":67,"cf":0.6,"band":"In Review","sig":"Assessed","gr":"B","d":[64,68,null,80,null,85,39,68],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-26","url":null,"ro":{"m":"Multi-model","r":["Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)","Grok (xAI)"],"s":"https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-snowsight","c":"medium","n":"Default is Auto; models gated by role and region.","k":0}},{"id":"cursor","n":"Cursor","cat":"Coding Assistant","pub":"Anysphere","prov":null,"sc":66,"cf":0.8,"band":"In Review","sig":"Tracked","gr":"A","d":[75,65,65,45,64,60,75,75],"pin":[1,0,0,0,0,0,1,1],"fl":[3,2,5],"ev":"2026-11-24","url":"https://www.cursor.com","ro":{"m":"Own models","r":["Composer 2.5 (Cursor)","Grok 4.7 (xAI)","Claude Opus 5.5 (Anthropic)","Gemini 4 Argon (Google)"],"s":"https://docs.grok.com/build/agents-window/models-and-pricing","c":"medium","n":"Cursor's models page now redirects to Grok Build's docs; the list is read from there.","k":1}},{"id":"jentic-ai","n":"Jentic AI","cat":"Workflow Tool","pub":null,"prov":null,"sc":66,"cf":0.54,"band":"Emerging","sig":"Tracked","gr":null,"d":[69,55,null,null,null,null,62,79],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,2],"ev":"2026-10-05","url":"https://jentic.com/","ro":{"m":"Multi-model","r":[],"s":"https://jentic.com/product/jentic-os","c":"low","n":"Model-agnostic layer for agents; no models documented.","k":0}},{"id":"antigravity","n":"Antigravity","cat":"Autonomous Agent","pub":"Google","prov":"google","sc":65,"cf":0.82,"band":"Emerging","sig":"Assessed","gr":"B","d":[50,75,60,49,65,70,75,75],"pin":[1,1,1,0,1,1,1,1],"fl":[3,4],"ev":"2026-11-16","url":"https://antigravity.google/","ro":{"m":"Multi-model","r":["Gemini 4 Neon / Hydrogen / Carbon (Google)","Claude Opus 5.5 / Sonnet 5.5 (Anthropic)"],"s":"https://antigravity.google/docs/models.md","c":"high","n":"Default depends on plan; Claude models need a paid tier.","k":1}},{"id":"fusion","n":"Builder.io Fusion","cat":"App Builder","pub":"Builder.io","prov":null,"sc":65,"cf":0.69,"band":"Emerging","sig":"Assessed","gr":"B","d":[56,77,null,55,61,60,70,83],"pin":[0,0,0,0,0,0,0,0],"fl":[3,2],"ev":"2026-11-23","url":"https://www.builder.io/fusion","ro":{"m":"Multi-model","r":["Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)"],"s":"https://www.builder.io/blog/fusion","c":"medium","n":"From a Nov 2025 post; docs may be stale. Admins can limit models.","k":0}},{"id":"cody","n":"Cody","cat":"Coding Assistant","pub":"Sourcegraph","prov":null,"sc":65,"cf":0.61,"band":"Emerging","sig":"Tracked","gr":"B","d":[59,54,null,50,null,70,62,89],"pin":[0,0,0,0,0,0,0,0],"fl":[8],"ev":"2026-10-05","url":"https://sourcegraph.com/cody","ro":{"m":"Multi-model","r":["Claude (Anthropic)","GPT (OpenAI)","Gemini (Google)"],"s":"https://sourcegraph.com/docs/cody/faq","c":"medium","n":"Enterprise-only now per the vendor FAQ; versions not verified.","k":0}},{"id":"figma-make","n":"Figma Make","cat":"App Builder","pub":"Figma","prov":null,"sc":65,"cf":0.6,"band":"In Review","sig":"Assessed","gr":"B","d":[67,55,null,70,null,75,58,79],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,4],"ev":"2026-11-23","url":"https://www.figma.com/make/"},{"id":"harness","n":"Harness","cat":"Workflow Tool","pub":"Harness","prov":null,"sc":65,"cf":0.69,"band":"In Review","sig":"Validated","gr":"B","d":[38,64,57,85,89,70,61,59],"pin":[0,0,0,0,0,0,0,0],"fl":[8,2],"ev":"2026-10-14","url":null},{"id":"postman","n":"Postman","cat":"Workflow Tool","pub":null,"prov":null,"sc":65,"cf":0.48,"band":"Emerging","sig":"Assessed","gr":null,"d":[77,46,null,null,null,null,41,64],"pin":[0,0,0,0,0,0,0,0],"fl":[6,2],"ev":"2026-11-03","url":"https://www.postman.com/"},{"id":"augment-code","n":"Augment Code","cat":"Coding Assistant","pub":"Augment","prov":null,"sc":64,"cf":0.75,"band":"Emerging","sig":"Tracked","gr":"B","d":[66,73,null,60,null,60,57,70],"pin":[0,0,0,1,0,0,0,0],"fl":[3,5],"ev":"2026-11-30","url":"https://www.augmentcode.com/"},{"id":"factory","n":"Factory","cat":"Autonomous Agent","pub":"Factory","prov":null,"sc":64,"cf":0.76,"band":"Emerging","sig":"Assessed","gr":"B","d":[64,61,20,80,50,75,67,94],"pin":[0,0,0,0,0,0,0,0],"fl":[],"ev":"2026-10-05","url":"https://factory.ai/"},{"id":"cto-new","n":"cto.new","cat":"Autonomous Agent","pub":"Engine Labs","prov":null,"sc":63,"cf":0.76,"band":"Emerging","sig":"Tracked","gr":"B","d":[70,65,60,60,null,45,70,70],"pin":[1,1,1,1,0,0,1,0],"fl":[0,2],"ev":"2026-10-05","url":null},{"id":"qodo","n":"Qodo","cat":"Coding Assistant","pub":"Qodo","prov":null,"sc":63,"cf":0.71,"band":"Emerging","sig":"Assessed","gr":"B","d":[72,63,80,70,38,65,37,81],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-19","url":null},{"id":"rubrik-agent-cloud","n":"Rubrik Agent Cloud","cat":"Workflow Tool","pub":null,"prov":null,"sc":63,"cf":0.31,"band":"Watch","sig":"Tracked","gr":null,"d":[88,55,null,null,null,null,70,74],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,2],"ev":"2026-11-03","url":"https://www.rubrik.com/products/rubrik-agent-cloud"},{"id":"sonarqube","n":"SonarQube","cat":"Workflow Tool","pub":null,"prov":null,"sc":63,"cf":0.44,"band":"Emerging","sig":"Assessed","gr":null,"d":[47,59,null,null,null,null,64,69],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-26","url":"https://www.sonarsource.com/products/sonarqube"},{"id":"devin-bots","n":"Devin Bots","cat":"Uncategorized","pub":null,"prov":null,"sc":61,"cf":0.73,"band":"Emerging","sig":"Assessed","gr":null,"d":[61,57,null,null,null,null,60,64],"pin":[0,0,0,0,0,0,0,0],"fl":[3,2,4],"ev":"2026-11-30","url":"https://fortune.com/2026/11/17/exclusive-cognition-bets-on-devin-bots-coding-agents-in-challenge-to-anthropics-duet-and-openais-dots/"},{"id":"langgraph","n":"LangGraph","cat":"Workflow Tool","pub":"LangChain, Inc.","prov":null,"sc":61,"cf":0.67,"band":"Emerging","sig":"Assessed","gr":"B","d":[42,55,null,80,null,45,67,75],"pin":[0,0,0,0,0,0,0,0],"fl":[6],"ev":"2026-10-19","url":null},{"id":"mem0","n":"Mem0","cat":"Workflow Tool","pub":"Mem0","prov":null,"sc":61,"cf":0.69,"band":"Emerging","sig":"Tracked","gr":"B","d":[62,52,null,70,null,45,56,83],"pin":[0,0,0,0,0,0,0,0],"fl":[6,2],"ev":"2026-10-19","url":null},{"id":"opencode","n":"OpenCode","cat":"Autonomous Agent","pub":"Anomaly","prov":null,"sc":61,"cf":0.83,"band":"Emerging","sig":"Tracked","gr":"B","d":[70,70,55,70,70,25,63,64],"pin":[0,0,0,0,0,0,0,0],"fl":[10,0,2],"ev":"2026-10-19","url":null},{"id":"coder","n":"Coder","cat":"Workflow Tool","pub":"Coder Technologies","prov":null,"sc":60,"cf":0.82,"band":"Emerging","sig":"Assessed","gr":"B","d":[53,55,71,70,40,75,55,62],"pin":[0,0,0,0,1,0,0,0],"fl":[6,8],"ev":"2026-10-05","url":null},{"id":"codex","n":"Codex","cat":"Autonomous Agent","pub":"OpenAI","prov":"openai","sc":60,"cf":0.84,"band":"Emerging","sig":"Validated","gr":"B","d":[55,66,47,60,54,60,62,77],"pin":[0,0,0,0,0,0,0,0],"fl":[3],"ev":"2026-11-16","url":"https://chatgpt.com/codex/"},{"id":"dify","n":"Dify","cat":"Workflow Tool","pub":"LangGenius, Inc.","prov":null,"sc":60,"cf":0.75,"band":"Emerging","sig":"Assessed","gr":"B","d":[65,55,50,75,45,25,87,75],"pin":[1,0,1,0,0,0,0,1],"fl":[10,6],"ev":"2026-11-23","url":null},{"id":"goose","n":"Goose","cat":"Autonomous Agent","pub":"Block","prov":null,"sc":60,"cf":0.72,"band":"Emerging","sig":"Assessed","gr":"B","d":[43,49,70,60,70,67,53,69],"pin":[0,0,0,0,0,0,0,0],"fl":[0],"ev":"2026-10-14","url":null},{"id":"milestone-ai","n":"Milestone AI","cat":"Workflow Tool","pub":"Milestone","prov":null,"sc":60,"cf":0.68,"band":"Emerging","sig":"Tracked","gr":"B","d":[58,64,null,45,null,50,61,84],"pin":[0,0,0,0,0,0,0,0],"fl":[8,2],"ev":"2026-10-19","url":null},{"id":"openhands","n":"OpenHands","cat":"Autonomous Agent","pub":"All Hands AI","prov":null,"sc":60,"cf":0.7,"band":"Emerging","sig":"Tracked","gr":"B","d":[57,59,60,60,32,55,70,86],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-19","url":null},{"id":"poolside","n":"Poolside","cat":"Coding Assistant","pub":"Poolside AI","prov":null,"sc":60,"cf":0.67,"band":"Emerging","sig":"Tracked","gr":"B","d":[81,65,null,35,null,50,57,71],"pin":[0,0,0,0,0,0,0,0],"fl":[8,2,9],"ev":"2026-10-19","url":null},{"id":"tessl","n":"Tessl","cat":"Workflow Tool","pub":"Tessl","prov":null,"sc":60,"cf":0.69,"band":"Emerging","sig":"Tracked","gr":"B","d":[62,55,null,70,null,55,48,67],"pin":[0,0,0,0,0,0,0,0],"fl":[6,2],"ev":"2026-10-26","url":null},{"id":"composio","n":"Composio","cat":"Workflow Tool","pub":"Composio","prov":null,"sc":59,"cf":0.77,"band":"Emerging","sig":"Tracked","gr":"B","d":[58,55,64,65,18,80,52,75],"pin":[0,0,0,0,0,1,0,1],"fl":[6,4],"ev":"2026-11-16","url":"https://composio.dev/"},{"id":"jetbrains-ai-assistant","n":"JetBrains AI Assistant","cat":"Coding Assistant","pub":"JetBrains","prov":null,"sc":59,"cf":0.62,"band":"Emerging","sig":"Tracked","gr":"B","d":[53,63,null,65,null,55,58,62],"pin":[0,0,0,0,0,0,0,0],"fl":[3,2],"ev":"2026-10-14","url":"https://www.jetbrains.com/ai/"},{"id":"microsoft-autogen-ag2","n":"Microsoft AutoGen / AG2","cat":"Workflow Tool","pub":"Microsoft (AutoGen) / AG2 community (ag2ai)","prov":null,"sc":59,"cf":0.51,"band":"Emerging","sig":"Tracked","gr":"B","d":[61,66,null,60,null,50,59,57],"pin":[0,0,0,0,0,0,0,0],"fl":[],"ev":"2026-10-19","url":null},{"id":"openclaw","n":"OpenClaw","cat":"Agentic Coworker","pub":"OpenClaw Foundation","prov":null,"sc":59,"cf":0.56,"band":"Emerging","sig":"Assessed","gr":null,"d":[64,55,null,70,null,25,60,66],"pin":[0,0,0,0,0,0,0,0],"fl":[10,6,8,4],"ev":"2026-10-06","url":"https://openclaw.ai"},{"id":"builder-publish","n":"Builder.io Publish","cat":"Coding Assistant","pub":"Builder.io","prov":null,"sc":58,"cf":0.5,"band":"Emerging","sig":"Assessed","gr":null,"d":[80,55,58,null,52,null,34,65],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,2],"ev":"2026-11-09","url":"https://www.builder.io/publish"},{"id":"cline","n":"Cline","cat":"Coding Assistant","pub":"Cline","prov":null,"sc":58,"cf":0.72,"band":"Emerging","sig":"Tracked","gr":"B","d":[71,45,99,65,3,50,51,83],"pin":[0,0,0,0,0,0,0,0],"fl":[8,2],"ev":"2026-10-05","url":"https://cline.bot"},{"id":"crewai","n":"CrewAI","cat":"Workflow Tool","pub":"CrewAI","prov":null,"sc":58,"cf":0.71,"band":"Emerging","sig":"Tracked","gr":"B","d":[68,55,85,55,40,25,60,80],"pin":[0,0,0,0,0,0,0,0],"fl":[10,6,8,3,4],"ev":"2026-10-05","url":"https://www.crewai.com/amp","cv":"Bench's catalog maps CrewAI to the wrong TrustRadius page (KI-79), so part of its review signal may belong to another product."},{"id":"langsmith","n":"LangSmith","cat":"Workflow Tool","pub":"LangChain, Inc.","prov":null,"sc":58,"cf":0.43,"band":"Emerging","sig":"Assessed","gr":"B","d":[72,48,null,null,null,null,60,73],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,2,4],"ev":"2026-10-19","url":null},{"id":"aider","n":"Aider","cat":"Autonomous Agent","pub":"Aider-AI","prov":null,"sc":57,"cf":0.82,"band":"Emerging","sig":"Assessed","gr":"B","d":[65,70,80,65,60,20,32,60],"pin":[1,1,1,1,1,0,0,0],"fl":[0,1],"ev":"2026-11-16","url":"https://aider.chat"},{"id":"warp","n":"Warp","cat":"Autonomous Agent","pub":"Warp","prov":null,"sc":56,"cf":0.85,"band":"Emerging","sig":"Tracked","gr":"B","d":[65,65,30,65,20,60,70,70],"pin":[1,1,1,1,1,1,1,1],"fl":[3,2],"ev":"2026-10-26","url":null},{"id":"junie","n":"Junie","cat":"Autonomous Agent","pub":"JetBrains","prov":null,"sc":55,"cf":0.69,"band":"Watch","sig":"Assessed","gr":"B","d":[44,42,null,80,null,60,47,57],"pin":[0,0,0,0,0,0,0,0],"fl":[3],"ev":"2026-10-14","url":null},{"id":"grok-bot","n":"Grok Bot","cat":"Autonomous Agent","pub":null,"prov":null,"sc":54,"cf":0.52,"band":"Watch","sig":"Assessed","gr":null,"d":[56,50,null,null,null,null,55,57],"pin":[0,0,0,0,0,0,0,0],"fl":[7,6,8,3,2,4,5],"ev":"2026-10-06","url":"https://x.ai/bot"},{"id":"mabl","n":"mabl","cat":"Workflow Tool","pub":"mabl","prov":null,"sc":54,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[44,55,null,65,null,55,40,68],"pin":[0,0,0,0,0,0,0,0],"fl":[6,8,2],"ev":"2026-10-19","url":null},{"id":"tabnine","n":"Tabnine","cat":"Coding Assistant","pub":"Tabnine","prov":null,"sc":54,"cf":0.59,"band":"Watch","sig":"Tracked","gr":"B","d":[27,43,88,55,0,80,64,72],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-26","url":"https://www.tabnine.com"},{"id":"semgrep","n":"Semgrep","cat":"Workflow Tool","pub":"Semgrep (formerly r2c)","prov":null,"sc":53,"cf":0.7,"band":"Watch","sig":"Tracked","gr":"B","d":[51,58,47,80,50,70,28,41],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-26","url":null},{"id":"amazon-q-developer","n":"Amazon Q Developer","cat":"Coding Assistant","pub":"Amazon Web Services","prov":null,"sc":52,"cf":0.49,"band":"Watch","sig":"Assessed","gr":"B","d":[44,64,null,20,null,60,69,73],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-11-16","url":"https://aws.amazon.com/q/"},{"id":"amp","n":"Amp Code","cat":"Autonomous Agent","pub":"Sourcegraph","prov":null,"sc":52,"cf":0.67,"band":"Watch","sig":"Tracked","gr":"B","d":[35,54,50,65,65,60,48,39],"pin":[0,0,1,0,0,0,0,0],"fl":[3],"ev":"2026-11-30","url":"https://ampcode.com/","cv":"Bench's catalog maps Amp to the wrong TrustRadius page (KI-78), so part of its review signal may belong to another product."},{"id":"google-ai-studio","n":"Google AI Studio","cat":"App Builder","pub":"Google","prov":"google","sc":52,"cf":0.54,"band":"Watch","sig":"Tracked","gr":"B","d":[39,57,null,65,null,25,60,64],"pin":[0,0,0,0,0,0,0,0],"fl":[0,4],"ev":"2026-10-14","url":"google.dev"},{"id":"emergent","n":"Emergent","cat":"App Builder","pub":"Emergent","prov":null,"sc":51,"cf":0.6,"band":"Watch","sig":"Assessed","gr":"B","d":[60,55,null,40,null,25,60,78],"pin":[1,0,0,0,0,0,0,0],"fl":[7,6,8,11],"ev":"2026-11-23","url":"https://app.emergent.sh/landing"},{"id":"gitbutler","n":"GitButler","cat":"Workflow Tool","pub":"GitButler","prov":null,"sc":51,"cf":0.5,"band":"Watch","sig":"Tracked","gr":null,"d":[67,55,null,null,null,null,44,45],"pin":[0,0,0,0,0,0,0,0],"fl":[6,0,8,2],"ev":"2026-10-26","url":"https://gitbutler.com/"},{"id":"kimi-code","n":"Kimi Code","cat":"Autonomous Agent","pub":"Moonshot AI","prov":null,"sc":51,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[51,52,null,60,null,25,62,56],"pin":[0,0,0,0,0,0,0,0],"fl":[0,3],"ev":"2026-10-14","url":null},{"id":"meta-muse-code","n":"Meta Muse Code","cat":"Autonomous Agent","pub":null,"prov":null,"sc":51,"cf":0.51,"band":"Watch","sig":"Tracked","gr":null,"d":[51,61,null,null,null,null,65,42],"pin":[0,0,0,0,0,0,0,0],"fl":[0,2],"ev":"2026-10-26","url":"https://research.meta.ai/blog/introducing-muse-code-and-muse-spark-1-2"},{"id":"replit","n":"Replit","cat":"App Builder","pub":"Replit","prov":null,"sc":51,"cf":0.69,"band":"Watch","sig":"Assessed","gr":"B","d":[31,49,null,80,null,50,62,34],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-19","url":null},{"id":"kiro","n":"Kiro","cat":"Autonomous Agent","pub":"Amazon Web Services","prov":null,"sc":50,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[29,36,null,70,null,75,48,41],"pin":[0,0,0,0,0,0,0,0],"fl":[6,2],"ev":"2026-10-14","url":null},{"id":"uipath","n":"UiPath","cat":"Autonomous Agent","pub":"UiPath","prov":null,"sc":50,"cf":0.62,"band":"Watch","sig":"Tracked","gr":"B","d":[67,37,null,44,55,78,28,38],"pin":[0,0,0,0,0,0,0,0],"fl":[6,2],"ev":"2026-10-26","url":null},{"id":"beads","n":"Beads","cat":"Workflow Tool","pub":"Steve Yegge (Open Source)","prov":null,"sc":49,"cf":0.73,"band":"Watch","sig":"Tracked","gr":"B","d":[34,55,68,55,45,30,42,64],"pin":[0,0,0,0,0,0,0,0],"fl":[6,0,2,4],"ev":"2026-11-30","url":"https://beads.gascity.com/"},{"id":"bolt-new","n":"bolt.new","cat":"App Builder","pub":"Stackblitz","prov":null,"sc":49,"cf":0.8,"band":"Watch","sig":"Tracked","gr":"B","d":[40,50,50,50,null,50,50,50],"pin":[1,1,1,1,0,0,1,1],"fl":[7,6,2,4],"ev":"2026-11-30","url":null},{"id":"jules","n":"Jules","cat":"Autonomous Agent","pub":"Google","prov":"google","sc":49,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[34,50,null,70,null,45,42,50],"pin":[0,0,0,0,0,0,0,0],"fl":[0,2],"ev":"2026-10-14","url":null},{"id":"zencoder","n":"Zencoder","cat":"Coding Assistant","pub":"Zencoder","prov":null,"sc":49,"cf":0.85,"band":"Watch","sig":"Tracked","gr":"B","d":[60,73,37,55,20,40,40,65],"pin":[1,1,1,1,1,1,1,1],"fl":[3,2],"ev":"2026-10-26","url":null},{"id":"cubic","n":"Cubic","cat":"Workflow Tool","pub":"Cubic (YC S25)","prov":null,"sc":48,"cf":0.79,"band":"Watch","sig":"Tracked","gr":"B","d":[47,52,null,50,null,65,66,6],"pin":[0,0,0,1,0,1,0,0],"fl":[],"ev":"2026-10-05","url":"https://www.cubic.dev/"},{"id":"v0","n":"v0","cat":"App Builder","pub":"Vercel","prov":null,"sc":48,"cf":0.85,"band":"Watch","sig":"Tracked","gr":"B","d":[60,65,35,70,23,25,55,50],"pin":[1,1,1,1,1,1,1,1],"fl":[2,4],"ev":"2026-10-26","url":null},{"id":"conductor","n":"Conductor.Build","cat":"Workflow Tool","pub":"Conductor (formerly Melty Labs)","prov":null,"sc":47,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[39,51,null,65,null,30,42,54],"pin":[0,0,0,0,0,0,0,0],"fl":[6],"ev":"2026-10-05","url":"https://www.conductor.build"},{"id":"gsd-core","n":"GSD-Core","cat":"Workflow Tool","pub":"open-gsd (community volunteer OSS — post-rug-pull fork governance)","prov":null,"sc":47,"cf":0.53,"band":"Watch","sig":"Tracked","gr":"B","d":[24,70,null,40,null,25,54,70],"pin":[0,0,0,0,0,0,0,0],"fl":[7,0],"ev":"2026-10-14","url":null},{"id":"n8n","n":"n8n","cat":"Workflow Tool","pub":"n8n GmbH","prov":null,"sc":47,"cf":0.69,"band":"Watch","sig":"Tracked","gr":"B","d":[54,49,null,85,null,25,39,29],"pin":[0,0,0,0,0,0,0,0],"fl":[10,6,8],"ev":"2026-10-19","url":null},{"id":"lovable","n":"Lovable","cat":"App Builder","pub":"Lovable","prov":null,"sc":46,"cf":0.57,"band":"Watch","sig":"Tracked","gr":"B","d":[52,48,null,50,null,28,66,38],"pin":[0,0,0,0,0,0,0,0],"fl":[3,2],"ev":"2026-10-19","url":null},{"id":"google-stitch","n":"Google Stitch","cat":"App Builder","pub":"Google","prov":"google","sc":42,"cf":0.54,"band":"Watch","sig":"Tracked","gr":"B","d":[46,44,null,33,null,30,60,53],"pin":[0,0,0,0,0,0,0,0],"fl":[6,0,8,4,5],"ev":"2026-10-14","url":null},{"id":"zed","n":"Zed","cat":"Coding Assistant","pub":"Zed Industries","prov":null,"sc":41,"cf":0.85,"band":"Watch","sig":"Tracked","gr":"B","d":[60,55,40,70,20,20,10,50],"pin":[1,1,1,1,1,1,1,1],"fl":[7,0],"ev":"2026-10-26","url":null},{"id":"continue","n":"Continue","cat":"Coding Assistant","pub":"Continue","prov":null,"sc":40,"cf":0.8,"band":"Watch","sig":"Assessed","gr":"B","d":[44,59,60,0,10,30,60,60],"pin":[0,0,0,0,0,0,0,0],"fl":[0,2,1,5],"ev":"2026-11-16","url":"https://www.continue.dev"},{"id":"grok-build","n":"Grok Build","cat":"Autonomous Agent","pub":"xAI","prov":null,"sc":39,"cf":0.54,"band":"Watch","sig":"Assessed","gr":"B","d":[66,66,null,33,null,0,20,83],"pin":[0,0,0,0,0,0,0,0],"fl":[4],"ev":"2026-10-14","url":null},{"id":"greptile","n":"Greptile","cat":"Workflow Tool","pub":"Greptile","prov":null,"sc":36,"cf":0.52,"band":"Watch","sig":"Assessed","gr":"B","d":[1,65,null,22,null,33,62,50],"pin":[0,0,0,0,0,0,0,0],"fl":[2],"ev":"2026-10-14","url":null}]};
+/*BENCH:END*/
+
+const state = SEED;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  const g = $("grid");
+  g.style.setProperty("--ncols", PROVIDERS.length);
+  $("wrap").classList.toggle("wide", PROVIDERS.length > 4);
+  g.innerHTML = "";
+  g.insertAdjacentHTML("beforeend", `<div class="colhead" style="border-color:transparent"></div>`);
+  PROVIDERS.forEach(p => g.insertAdjacentHTML("beforeend",
+    `<div class="colhead"><span class="dot" style="background:${p.color}"></span>${p.label}</div>`));
+  const ordered = GROUPS.flatMap(gr => state.rows.filter(r => r.group === gr))
+    .concat(state.rows.filter(r => !GROUPS.includes(r.group)));
+  let lastGroup = null;
+  ordered.forEach(r => {
+    if(r.group !== lastGroup){
+      g.insertAdjacentHTML("beforeend", `<div class="section${lastGroup===null?" first":""}">${esc(r.group||"Other")}</div>`);
+      lastGroup = r.group;
+    }
+    g.insertAdjacentHTML("beforeend",
+      `<div class="uc"><span class="tag">${esc(r.tag||"")}</span><h2>${esc(r.label)}</h2><p>${esc(r.desc||"")}</p>${r.note?`<div class="note">${esc(r.note)}</div>`:""}</div>`);
+    PROVIDERS.forEach(p => {
+      const models = r[p.id] || [];
+      if(!models.length){
+        g.insertAdjacentHTML("beforeend", `<div class="cell empty" data-p="${p.id}" data-label="${p.label}" style="--pc:${p.color}">—</div>`);
+      } else {
+        const chips = models.map(m => {
+          const badges = tagsFor(m, r).map(([cls,txt]) => `<em class="tg ${cls}">${txt}</em>`).join("");
+          const v = p.id === "other" ? vendorFor(m) : "";
+          return `<a class="chip" href="${linkFor(m)}" target="_blank" rel="noopener" title="Open provider page for ${esc(m)}"><i style="background:${p.color}"></i>${esc(m)}${v?`<span class="vd">· ${esc(v)}</span>`:""}${badges}</a>`;
+        }).join("");
+        g.insertAdjacentHTML("beforeend", `<div class="cell" data-p="${p.id}" data-label="${p.label}" style="--pc:${p.color}">${chips}</div>`);
+      }
+    });
+  });
+  const labelOf = Object.fromEntries(state.rows.map(r => [r.id, r.label]));
+  $("srcList").innerHTML = state.sources.map(s => {
+    const rows = (s.rows||[]).map(id => labelOf[id] || id);
+    return `<div class="src"><a href="${s.url}" target="_blank" rel="noopener">${esc(s.name)}</a><span>${esc(s.note||"")}</span><div class="rows">${rows.length ? "Grounds: " + rows.map(esc).join(" · ") : "Meta-source (all rows)"}</div></div>`;
+  }).join("");
+  $("stamp").textContent = state.updatedAt ? new Date(state.updatedAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : "seed data";
+}
+
+render();
+
+// ---------------------------------------------------------------------------------------
+// Tools tab: Bench ratings (BENCH, generated by tools/build_bench_seed.py).
+// Ratings are not benchmarks and are not comparable to the Models tab. Calculation-risk
+// handling (whole-number scores, hidden low-confidence dimensions, pinned markers, tool
+// caveats) is applied in the build script and explained in the "How to read this tab" note.
+// ---------------------------------------------------------------------------------------
+const BAND_ORDER = ["Enterprise-Grade","In Review","Emerging","Watch"];
+const BAND_CLS = {"Enterprise-Grade":"b-eg","In Review":"b-ir","Emerging":"b-em","Watch":"b-wa"};
+const BENCH_URL = "https://ai-native.tools/aine";
+const NEWS_TYPE = {movement:"Movement", ecosystem:"Ecosystem", industry:"Industry", release:"Release"};
+const TOOL_SOURCES = [
+  {name:"Bench: Tool Catalog", url:"https://ai-native.tools/aine/tools", note:"Primary. Every tool scored on eight dimensions, with status band, evidence grade and enterprise credentials. Read through Bench's public MCP server by tools/build_bench_seed.py."},
+  {name:"Bench Methodology (docs)", url:"https://ai-native.tools/docs/methodology", note:"How scores, bands and caps are computed. Prefer this over the public About page, which Bench's own known-issues list says is out of date in places (KI-20)."},
+  {name:"Bench Known Issues", url:"https://ai-native.tools/docs/methodology/known-issues", note:"Bench's list of calculation risks (reviewed 2026-12-01). Drives the caveats on this tab."},
+  {name:"Bench MCP server", url:"https://ai-native.tools/docs/api/mcp-server", note:"Read-only, no sign-in. list_tools, get_tool, get_movers feed this tab. It does not expose risk flags, so those come from a dated snapshot (tools/bench_flags.json)."}
+];
+const tf = {band:null, cat:"All", q:"", sort:"score", open:new Set()};
+const provColor = id => (PROVIDERS.find(p => p.id === id) || {}).color || "var(--hairline)";
+const fmtDay = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString(undefined,{dateStyle:"medium"}) : "—";
+
+function visibleTools(){
+  const q = tf.q.trim().toLowerCase();
+  const r = BENCH.items.filter(t =>
+    (!tf.band || t.band === tf.band) && (tf.cat === "All" || t.cat === tf.cat) &&
+    (!q || (t.n + " " + (t.pub||"") + " " + t.cat).toLowerCase().includes(q)));
+  const by = {
+    score: (a,b) => b.sc - a.sc || b.cf - a.cf || a.n.localeCompare(b.n),
+    conf:  (a,b) => b.cf - a.cf || b.sc - a.sc,
+    name:  (a,b) => a.n.localeCompare(b.n)
+  }[tf.sort];
+  return r.sort(by);
+}
+
+function toolRow(t){
+  const B = BENCH, open = tf.open.has(t.id), cls = BAND_CLS[t.band] || "b-wa";
+  const nflags = t.fl ? t.fl.length : null;
+  const conf = `<small${t.cf < 0.5 ? ' class="low"' : ""}>${Math.round(t.cf*100)}% confidence${t.cf < 0.5 ? " (low)" : ""}</small>`;
+  const dims = B.dims.map((lab,i) => {
+    const v = t.d[i];
+    return v == null
+      ? `<div class="dim na"><span>${esc(lab)}</span><span class="bar"></span><em title="Too little evidence to show">—</em></div>`
+      : `<div class="dim"><span>${esc(lab)}${t.pin[i] ? '<span class="pin" title="Set by a Bench admin rather than computed from signals"></span>' : ""}</span><span class="bar"><i style="width:${v}%"></i></span><em>${v}</em></div>`;
+  }).join("");
+  const flags = t.fl == null ? `<p class="none">Risk flags not captured yet for this tool.</p>`
+    : !t.fl.length ? `<p class="none">No active score caps.</p>`
+    : t.fl.map(i => { const f = B.flagVocab[i]; return `<div class="fl"><b>${esc(f.name)}</b><span>${esc(f.type)} · caps ${esc(f.cap)}</span></div>`; }).join("");
+  const hasPins = t.pin.some(Boolean);
+  return `<div class="titem ${cls}${open ? " open" : ""}" data-id="${esc(t.id)}">
+    <div class="trow" role="button" tabindex="0" aria-expanded="${open}" aria-controls="td-${esc(t.id)}">
+      <div class="c-sc"><div class="sc">${t.sc}</div><span class="scbar"><i style="width:${t.sc}%"></i></span></div>
+      <div class="c-tn"><div class="tn"><i style="background:${provColor(t.prov)}" title="${t.prov ? "Published by a provider column on the Models tab" : "Independent vendor"}"></i><span>${esc(t.n)}</span></div><div class="ts">${esc(t.cat)}${t.pub ? " · " + esc(t.pub) : ""}</div></div>
+      <div class="c-st"><span class="pill" title="${esc(B.bandDesc[t.band] || "")}">${esc(t.band)}</span></div>
+      <div class="c-ev ev"><span title="${esc(B.sigDesc[t.sig] || "")}">${esc(t.sig)}</span> · ${t.gr ? "grade " + esc(t.gr) : '<span class="low">not graded</span>'}${conf}</div>
+      <div class="c-fl flg${nflags ? " has" : ""}">${nflags == null ? "n/a" : nflags ? nflags + (nflags === 1 ? " flag" : " flags") : "none"}</div>
+      <i class="chev"></i>
+    </div>
+    <div class="tdetail" id="td-${esc(t.id)}">
+      <div><h4>Dimension ratings</h4>${dims}<p class="none" style="margin-top:6px;font-size:11px">— not enough evidence to show${hasPins ? " · <span class='pin' style='display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent)'></span> set by a Bench admin, not computed" : ""}</p></div>
+      <div><h4>Risk flags (Bench score caps)</h4>${flags}${t.cv ? `<div class="caveat"><b>Data caveat:</b> ${esc(t.cv)}</div>` : ""}
+        ${t.ro ? `<h4>Runs on</h4><div class="ro"><span class="mode">${esc(t.ro.m)}</span>${t.ro.r.length ? t.ro.r.map(m => `<span class="chip">${esc(m)}</span>`).join("") : '<span class="none">Models not publicly named</span>'}</div><div class="facts">${t.ro.n ? esc(t.ro.n) + " · " : ""}${t.ro.c === "low" ? "low confidence · " : ""}${t.ro.k ? "checked against the vendor page · " : "researched, not independently checked · "}<a href="${esc(t.ro.s)}" target="_blank" rel="noopener">vendor source ↗</a></div>` : ""}
+        <h4>Details</h4><div class="facts">${esc(t.sig)}: ${esc((B.sigDesc[t.sig] || "").toLowerCase())}<br>Last evaluated ${fmtDay(t.ev)}<br>
+        <a href="${BENCH_URL}/tools/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Bench page ↗</a>${t.url ? ` · <a href="${esc(t.url)}" target="_blank" rel="noopener">Vendor site ↗</a>` : ""}</div></div>
+    </div>
+  </div>`;
+}
+
+function renderToolList(){
+  const rows = visibleTools();
+  $("tlist").innerHTML = rows.length ? rows.map(toolRow).join("")
+    : `<div class="tempty">No tools match these filters.</div>`;
+  $("tshown").textContent = `${rows.length} of ${BENCH.items.length} tools`;
+  document.querySelectorAll(".bstat").forEach(b => b.setAttribute("aria-pressed", String(tf.band === b.dataset.band)));
+  document.querySelectorAll(".fbtn[data-cat]").forEach(b => b.setAttribute("aria-pressed", String(tf.cat === b.dataset.cat)));
+}
+
+function renderTools(){
+  const B = BENCH, items = B.items;
+  const bandN = Object.fromEntries(BAND_ORDER.map(b => [b, items.filter(t => t.band === b).length]));
+  const catN = {}; items.forEach(t => catN[t.cat] = (catN[t.cat] || 0) + 1);
+  const cats = Object.keys(catN).sort((a,b) => catN[b] - catN[a]);
+  const dimTotal = items.length * B.dims.length;
+  const pinTotal = items.reduce((n,t) => n + t.pin.reduce((a,b) => a + b, 0), 0);
+  const hidden = items.reduce((n,t) => n + t.d.filter(v => v == null).length, 0);
+  const allPinned = items.filter(t => t.pin.every(Boolean)).map(t => t.n);
+  const ungraded = items.filter(t => !t.gr).length;
+  const mv = (r, up) => r.slice(0,3).map(m => `<span class="${up ? "up" : "dn"}">${up ? "▲" : "▼"} ${esc(m.n)} ${m.d > 0 ? "+" : ""}${m.d}</span>`).join(" ");
+  const bstats = BAND_ORDER.map(b => `<button class="bstat ${BAND_CLS[b]}" style="--bc:var(--${BAND_CLS[b]})" data-band="${esc(b)}" aria-pressed="false" title="${esc(B.bandDesc[b] || "")}"><span>${esc(b)}</span><b>${bandN[b]}</b><small>${esc(B.bandDesc[b] || "")}</small></button>`).join("");
+  const catBtns = ["All", ...cats].map(c => `<button class="fbtn" data-cat="${esc(c)}" aria-pressed="${c === "All"}">${esc(c)}<i>${c === "All" ? items.length : catN[c]}</i></button>`).join("");
+  const srcs = TOOL_SOURCES.map(s => `<div class="src"><a href="${s.url}" target="_blank" rel="noopener">${esc(s.name)}</a><span>${esc(s.note)}</span></div>`).join("");
+  $("toolsRoot").innerHTML = `
+    <div class="tnote"><strong>Ratings, not benchmarks.</strong> Scores come from <a href="${BENCH_URL}" target="_blank" rel="noopener">Bench</a>, which blends review sites, community sentiment, GitHub issues, expert evaluation and engineer ratings for ${items.length} AI developer tools. Bench describes it as an industry snapshot, not a scorecard. These ratings can't be compared with the Models tab, which ranks models on benchmark leaderboards. <a href="#howto" id="howLink">How to read this tab ↓</a></div>
+    <div class="bstats">${bstats}</div>
+    <div class="movers"><span>Biggest moves since Bench's last quarterly snapshot:</span>${mv(B.movers.gains, true)}${mv(B.movers.declines, false)}</div>
+    ${B.news && B.news.length ? `<div class="news"><h3>This week in tooling <small>from Bench's Last Week in AI</small>${B.briefing ? `<a href="${esc(B.briefing.url)}" target="_blank" rel="noopener">Weekly briefing ${esc(B.briefing.week)} ↗</a>` : ""}</h3>${B.news.map(n => `<div class="nitem"><span class="ntype">${esc(NEWS_TYPE[n.t] || n.t)}</span><div><b>${n.u ? `<a href="${esc(n.u)}" target="_blank" rel="noopener">${esc(n.n)}</a>` : esc(n.n)}</b>${n.tool ? `<span class="nt">${esc(n.tool)}</span>` : ""}${n.s ? `<p>${esc(n.s)}</p>` : ""}</div></div>`).join("")}</div>` : ""}
+    <div class="tbar">
+      <span class="seg">${catBtns}</span>
+      <span class="tspacer">
+      <input id="tq" type="search" placeholder="Search tools" aria-label="Search tools">
+      <select id="tsort" aria-label="Sort tools"><option value="score">Sort: rating</option><option value="conf">Sort: confidence</option><option value="name">Sort: name</option></select></span>
+    </div>
+    <div class="tcount" id="tshown" style="margin-bottom:8px"></div>
+    <div class="thead"><span>Rating</span><span>Tool</span><span>Status</span><span>Evidence</span><span>Flags</span><span></span></div>
+    <div id="tlist"></div>
+    <details class="howto" id="howto"><summary>How to read this tab: data-quality notes</summary><ul>
+      <li><b>Whole numbers only.</b> Bench's own known-issues list says a published score can flip between two formulas depending on which job ran last (KI-01, KI-02) and that the weights have never been calibrated against live data (KI-37). Treat gaps under about 5 points as ties; 5 is also Bench's weekly-movement threshold.</li>
+      <li><b>${B.handsOnTested ? B.handsOnTested + " of " + items.length + " tools are hands-on tested." : "Nothing here is hands-on tested."}</b> Bench's hands-on field reads "not tested" for ${items.length - B.handsOnTested} of ${items.length} tools${B.handsOnTested ? "" : ", including the " + items.filter(t => t.sig === "Validated").length + " labelled Validated"}, so read "Validated" as Bench's label, not as proof of testing. ${ungraded} tools have no evidence grade at all and are marked "not graded".</li>
+      <li><b>Confidence can be overstated for older tools.</b> Bench never lowers confidence as evidence ages (KI-05), and evidence is frozen when first collected, which pushes reliability and community scores down over time (KI-04). Under 50% confidence is marked low.</li>
+      <li><b>Hidden and pinned dimensions.</b> ${hidden} of ${dimTotal} dimension scores are hidden (under Bench's 0.30 confidence gate). ${pinTotal} are pinned by a Bench admin rather than computed (blue dot); ${allPinned.length ? "all eight dimensions are pinned for " + allPinned.map(esc).join(", ") + ", so those ratings are fully manual" : "no tool has every dimension pinned"}.</li>
+      <li><b>Known catalog errors</b> are flagged on the affected tools (Amp, CrewAI) until Bench fixes them.</li>
+      <li><b>Bands changed on Nov 30, 2026.</b> Enterprise-Grade now needs a composite of 68 or more, confidence of 0.55 or more and an Enterprise score of 60 or more; no scores changed, only the band rule, so older band labels differ from today's.</li>
+      <li><b>Risk flags</b> are Bench "score caps" (a known problem that limits a score). Bench's data feed doesn't include them, so they are a snapshot from the tool pages dated ${esc(fmtDay(B.flagsAsOf))}. A grey "n/a" means a tool isn't in that snapshot yet.</li>
+      <li><b>Colored dot</b> next to a tool name means its publisher is OpenAI, Anthropic or Google (the Models tab columns).</li>
+      <li><b>Runs on</b> (which models power a tool) isn't recorded by Bench. It is researched from vendor documentation for the ${items.filter(t => t.ro).length} highest-rated tools only, as of ${esc(fmtDay(B.runsAsOf))}. Each entry shows a confidence note, and ${items.filter(t => t.ro && t.ro.k).length} were also checked by hand against the vendor page. Vendors change default models often, so check the vendor source before quoting it.</li>
+      <li><b>This week in tooling</b> shows the top Bench changelog entries from the last 14 days. Band-change entries that no longer match a tool's current band are dropped, because Bench re-rated the bands on Nov 30.</li>
+    </ul></details>
+    <details><summary>Tool rating sources</summary><div class="srcs">${srcs}</div></details>
+    <div class="tfoot">Ratings pulled from Bench on ${esc(fmtDay(B.asOf))}. Bench updates scores weekly and freezes a quarterly snapshot for its momentum figures.</div>`;
+
+  // events (delegated; the list re-renders on every filter change, the controls do not)
+  $("tlist").addEventListener("click", e => {
+    const row = e.target.closest(".trow"); if(!row) return;
+    const id = row.parentElement.dataset.id;
+    tf.open.has(id) ? tf.open.delete(id) : tf.open.add(id);
+    row.parentElement.classList.toggle("open", tf.open.has(id));
+    row.setAttribute("aria-expanded", String(tf.open.has(id)));
+  });
+  $("tlist").addEventListener("keydown", e => {
+    if((e.key === "Enter" || e.key === " ") && e.target.classList.contains("trow")){ e.preventDefault(); e.target.click(); }
+  });
+  document.querySelectorAll(".bstat").forEach(b => b.addEventListener("click", () => { tf.band = tf.band === b.dataset.band ? null : b.dataset.band; renderToolList(); }));
+  document.querySelectorAll(".fbtn[data-cat]").forEach(b => b.addEventListener("click", () => { tf.cat = b.dataset.cat; renderToolList(); }));
+  $("tq").addEventListener("input", e => { tf.q = e.target.value; renderToolList(); });
+  $("tsort").addEventListener("change", e => { tf.sort = e.target.value; renderToolList(); });
+  $("howLink").addEventListener("click", e => { e.preventDefault(); const d = $("howto"); d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); });
+  renderToolList();
+}
+
+// tabs
+const metaEl = document.querySelector(".meta"), modelsMeta = metaEl.innerHTML;
+function showTab(name){
+  const tools = name === "tools" && BENCH;
+  document.querySelectorAll(".tab").forEach(b => { const on = b.dataset.tab === (tools ? "tools" : "models"); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  $("panel-models").hidden = !!tools; $("panel-tools").hidden = !tools;
+  metaEl.innerHTML = tools ? `source: Bench ratings<br>data pulled: <strong>${esc(fmtDay(BENCH.asOf))}</strong>` : modelsMeta;
+  try{ history.replaceState(null, "", tools ? "#tools" : location.pathname + location.search); }catch(e){}
+}
+if(BENCH){
+  renderTools();
+  document.querySelectorAll(".tab").forEach(b => {
+    b.addEventListener("click", () => showTab(b.dataset.tab));
+    b.addEventListener("keydown", e => {
+      if(e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const next = b.dataset.tab === "models" ? "tools" : "models"; showTab(next); $("tab-" + next).focus();
+    });
+  });
+  if(location.hash === "#tools") showTab("tools");
+} else {
+  $("tab-tools").hidden = true;
+}
+</script>
+</body>
+</html>
