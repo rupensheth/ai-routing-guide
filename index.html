@@ -295,9 +295,9 @@ const GROUPS = ["Core Text","Agentic","Data & Retrieval","Media","Cost & Deploym
 // signal; it does not affect ranking). Orthogonal properties.
 // OW_EXCLUDE removes closed variants of otherwise-open families (e.g. Qwen *-Max / *-Plus
 // API models, MiniMax Hailuo video). Keep all three lists current as families change.
-const OW_PREFIXES = ["gpt-oss","Gemma","Kimi K3","DeepSeek","Qwen","GLM","FLUX","MiniMax","Harrier","PaddleOCR","MinerU","Muse Spark Open","Mistral Large 4","MiMo","Step 5 Preview","Hy4","Inkling 2","Amazon Ergo","Mistral 5"];
+const OW_PREFIXES = ["gpt-oss","Gemma","Kimi K3","DeepSeek","Qwen","GLM","FLUX","MiniMax","Harrier","PaddleOCR","MinerU","Muse Spark Open","Mistral Large 4","MiMo","Step 5 Preview","Hy4","Inkling 2","Amazon Ergo","Mistral 5","Chronos","NVIDIA GR00T","Mitra","TabICL","Boltz","ESMFold"];
 const OW_EXCLUDE  = [/^Qwen.*[- ](Max|Plus)\b/, /^MiniMax H/, /^MiniMax-M4/];
-const CN_PREFIXES = ["Kimi","DeepSeek","Qwen","GLM","Seedance","Seed","Kling","MiniMax","Mureka","PaddleOCR","FireRed","Wan","HappyHorse","HappyWan","StepAudio","MinerU","Hy4","MiMo","Step 5","PixVerse"];
+const CN_PREFIXES = ["Kimi","DeepSeek","Qwen","GLM","Seedance","Seed","Kling","MiniMax","Mureka","PaddleOCR","FireRed","Wan","HappyHorse","HappyWan","StepAudio","MinerU","Hy4","MiMo","Step 5","PixVerse","Spirit"];
 const TAG_TIPS = {
   ow:"Open weights: can be self-hosted.",
   cn:"Vendor is headquartered in China. A policy flag: check your organization's AI policy. Does not affect ranking."
@@ -316,7 +316,9 @@ const VENDORS = [
   ["MAI-","Microsoft"], ["Harrier","Microsoft"], ["Kling","Kuaishou"], ["Seed","ByteDance"],
   ["Eleven","ElevenLabs"], ["StepAudio","StepFun"], ["Mureka","Kunlun"], ["ACE Music","ACE Studio"], ["voyage-","Voyage AI"],
   ["PaddleOCR","Baidu"], ["MinerU","OpenDataLab"], ["Muse","Meta"], ["Inkling","Thinking Machines"],
-  ["Marble","World Labs"], ["Hy4","Tencent"], ["MAI ","Microsoft"], ["MiMo","Xiaomi"], ["Mistral","Mistral AI"], ["PixVerse","PixVerse"], ["Step 5","StepFun"]
+  ["Marble","World Labs"], ["Hy4","Tencent"], ["MAI ","Microsoft"], ["MiMo","Xiaomi"], ["Mistral","Mistral AI"], ["PixVerse","PixVerse"], ["Step 5","StepFun"],
+  ["π","Physical Intelligence"], ["Spirit","Spirit AI"], ["Chronos","Amazon"], ["Toto","Datadog"], ["TabPFN","Prior Labs (SAP)"],
+  ["Mitra","Amazon"], ["TabICL","Inria"], ["ESMFold","Biohub"], ["Aurora","Microsoft"]
 ];
 function vendorFor(name){
   let best = null;
@@ -425,6 +427,12 @@ const SEED = {
       openai:["text-embedding-3"], anthropic:[], google:["Gemini Embedding 2"], other:["Harrier","voyage-context-4","Qwen3-Embedding-8B"], lead:{status:"none",why:"board unreadable"}},
     {id:"docai",       group:"Data & Retrieval", tag:"OCR / Parsing",  label:"Document AI",  desc:"Scanned PDFs, forms, tables → structured extraction",
       openai:["GPT-6.1 Terra","GPT-6 Astra"], anthropic:["Claude Opus 5.5","Claude Fable 5.2"], google:["Gemini 4 Argon","Gemini 3.8 Flash","Google Document AI"], other:["PaddleOCR-VL-1.6","MinerU2.5-Pro","GLM-OCR"], lead:{status:"none",why:"primary board unverified this run"}},
+    {id:"forecasting", group:"Data & Retrieval", tag:"Time Series", label:"Forecasting", desc:"Zero-shot demand, capacity & telemetry forecasts from historical series (AIOps, supply chain, FP&A)",
+      note:"TimesFM weights are non-commercial; commercial use runs through BigQuery ML",
+      openai:[], anthropic:[], google:["TimesFM 3.0"], other:["Chronos-3","Toto 2.0"], lead:{status:"none",why:"top claims are vendor-reported; GIFT-Eval top ten are not statistically separable"}},
+    {id:"tabular",     group:"Data & Retrieval", tag:"Tables → Predictions", label:"Tabular ML", desc:"Classification & regression on business tables (churn, fraud, risk scores) with no model training",
+      note:"Several leaders ship non-commercial licenses: check before recommending",
+      openai:[], anthropic:[], google:["TabFM"], other:["TabPFN-3.5","Mitra-v2","TabICLv2"], lead:{status:"none",why:"pending first TabArena read"}},
 
     {id:"imagegen",    group:"Media", tag:"Text / Image → Image", label:"Image Gen & Edit", desc:"Marketing visuals, product shots, instruction-based edits & inpainting",
       openai:["GPT Image 2.6 Sunburst","GPT Image 2.6 Flare"], anthropic:[], google:["Nano Banana 3","Nano Banana 2.1"], other:["MAI-Image-2.7","Muse Image 2","Kling Image 4.0"], lead:{status:"single",models:["GPT Image 2.6 Sunburst"],board:"AA Text-to-Image Arena",asOf:"2026-12-21"}},
@@ -454,10 +462,16 @@ const SEED = {
     {id:"security",    group:"Industry", tag:"Cyber / SecOps", label:"Security",     desc:"Vulnerability discovery, exploit analysis, SOC triage & defensive tooling",
       note:"Board: Vals CyberBench v1.1 (Dec 3, 2026); restricted cyber models aren't publicly benchmarked",
       openai:["GPT-6 Sol","GPT-6 Luna","GPT-6 Cyber (restricted)"], anthropic:["Claude Mythos 5.2 (trusted access)","Claude Haiku 5.5"], google:["Gemini 4 Argon","Gemini 3.8 Flash Cyber"], other:["Muse Wonder","Kimi K3","DeepSeek V4.1 Flash"], lead:{status:"none",why:"Claude Mythos 5.2 is unscored on CyberBench"}},
+    {id:"science",     group:"Industry", tag:"Bio / Weather", label:"Science", desc:"Protein & drug-target structure prediction; global AI weather forecasting",
+      note:"Editorial pick: two sub-domains, two boards; Isomorphic IsoDDE is internal-only",
+      openai:[], anthropic:[], google:["AlphaFold 3","WeatherNext 3"], other:["Boltz-2","ESMFold2","Aurora"], lead:{status:"none",why:"bio and weather are scored on separate boards"}},
 
-    {id:"worldmodels", group:"Emerging", tag:"Interactive 3D", label:"World Models", desc:"Playable environments, physical-AI simulation & training",
-      note:"Editorial pick — no standard leaderboard yet",
-      openai:[], anthropic:[], google:["Genie 3","SIMA 2"], other:["NVIDIA Cosmos 3","Marble 1.1-Plus"], lead:{status:"none",why:"editorial row, no leaderboard"}}
+    {id:"worldmodels", group:"Emerging", tag:"Interactive 3D", label:"World Models", desc:"Playable, steerable simulated worlds for games, previz, and agent or robot training",
+      note:"Editorial pick: no standard leaderboard yet; Genie 4 is in limited preview",
+      openai:[], anthropic:[], google:["Genie 4","Genie 3"], other:["NVIDIA Cosmos 3","Runway GWM Worlds 2","Marble 1.1-Plus"], lead:{status:"none",why:"editorial row, no leaderboard"}},
+    {id:"robotics",    group:"Emerging", tag:"Embodied AI", label:"Robotics", desc:"Robot brains: vision-language-action control and embodied reasoning for arms, humanoids & mobile robots",
+      note:"Editorial pick: robot-policy boards disagree; driving: NVIDIA Alpamayo 2 Super (open)",
+      openai:[], anthropic:[], google:["Gemini Robotics 2.5","Gemini Robotics-ER 2"], other:["π1","NVIDIA GR00T 2","Spirit v1.6"], lead:{status:"none",why:"8 public boards, 6 different #1s; frontier closed models are not on RoboArena"}}
   ],
   // Each source lists the row ids it grounds (`rows`); the weekly refresh fetches only
   // the sources mapped to each row. An empty `rows` array marks a meta-source.
@@ -499,6 +513,16 @@ const SEED = {
     {name:"AA Capability Indices", url:"https://artificialanalysis.ai/models/capabilities", rows:["finance","legal","medical"], note:"Domain indices (legal, financial, clinical, engineering, economic, operational)"},
     {name:"Vals CyberBench",      url:"https://www.vals.ai/benchmarks/cyber",      rows:["security"], note:"Agents craft PoCs for OSS-Fuzz vulnerabilities and patch them (v1.1); primary Security source"},
     {name:"CyberGym",             url:"https://llm-stats.com/benchmarks/cybergym", rows:["security"], note:"1,507 real vulnerabilities across 188 projects (ICLR 2026); every result on the board is self-reported and unverified — note-only, do not rank on it"},
+    {name:"RoboArena", url:"https://robo-arena.github.io/leaderboard", rows:["robotics"], note:"Blind A/B real-robot Elo on DROID tabletop tasks; Spirit v1.6 led at 1,788 (Dec 7 2026); scores shift between weekly snapshots and closed frontier models are absent: secondary signal"},
+    {name:"EmbodiedIndex", url:"https://embodiedindex.ai/articles/vla-leaderboards-who-leads", rows:["robotics"], note:"Tracks 8 robot-policy leaderboards and their #1s; use to confirm the boards still disagree"},
+    {name:"fev-bench", url:"https://huggingface.co/spaces/autogluon/fev-bench", rows:["forecasting"], note:"Primary for Forecasting. 100 tasks incl. 46 with covariates, bootstrapped CIs; run by Amazon's Chronos/AutoGluon team (vendor-run)"},
+    {name:"GIFT-Eval", url:"https://github.com/SalesforceAIResearch/gift-eval", rows:["forecasting"], note:"Salesforce-run; 97 configs from 28 datasets; leading entries are agents and ensembles and the top ten are not separable: read the pretrained-model tier only"},
+    {name:"TIME", url:"https://huggingface.co/spaces/Real-TSF/TIME-leaderboard", rows:["forecasting"], note:"Next-gen forecasting benchmark (NTU, Datadog et al.); diagnostic, contamination-aware"},
+    {name:"TabArena", url:"https://tabarena.ai", rows:["tabular"], note:"Primary for Tabular ML. Living tabular benchmark (51 datasets) with BeyondArena companion; check each model's license"},
+    {name:"AIM Tabular Index", url:"https://aimultiple.com/tabular", rows:["tabular"], note:"Combines AIMultiple's own runs with TabArena and BeyondArena; secondary"},
+    {name:"FoldBench", url:"https://github.com/ZhiyuanChen/FoldBench", rows:["science"], note:"Low-homology all-atom structure benchmark (Nature Comms); AF3 leads most tasks; last model update Dec 2025, not live"},
+    {name:"WeatherBench 2", url:"https://sites.research.google/weatherbench", rows:["science"], note:"Google Research + ECMWF scorecards; Google also builds WeatherNext, so pair with Brightband's Operational WeatherBench (URL to confirm)"},
+    {name:"WorldAA", url:"https://arxiv.org/abs/2612.13258", rows:["worldmodels"], note:"Dec 2026 framework, 20 models x 24 benchmarks; Cosmos 3 Super tops its Versatility index; a paper, not a live board: watch only"},
     {name:"Epoch Benchmark Reviews", url:"https://epoch.ai/data/benchmark-reviews-documentation/included-benchmarks", rows:[], note:"Meta-source: audits benchmark validity (Verified / Flawed) — check before trusting a board"}
   ]
 };
